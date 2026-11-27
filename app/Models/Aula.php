@@ -9,6 +9,7 @@ use Carbon\Carbon;
 class Aula extends Model
 {
     protected $fillable = [
+        'id_temporario',
         'pacote_id',
         'endereco_id',
         'turma_id',

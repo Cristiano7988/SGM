@@ -1,0 +1,342 @@
+
+/* =========================================
+   TEMA CLARO
+========================================= */
+
+:root {
+    --calendar-bg: #ffffff;
+    --calendar-surface: #f8fafc;
+    --calendar-text: #1e293b;
+    --calendar-muted: #64748b;
+    --calendar-border: #e2e8f0;
+    --calendar-hover: #f1f5f9;
+    --calendar-today: #eff6ff;
+    --calendar-today-border: #93c5fd;
+    --calendar-event: #2563eb;
+    --calendar-event-text: #ffffff;
+    --calendar-popup: #ffffff;
+}
+
+/* =========================================
+   TEMA ESCURO
+========================================= */
+
+.dark {
+    --calendar-bg: #111827;
+    --calendar-surface: #1f2937;
+    --calendar-text: #f1f5f9;
+    --calendar-muted: #9ca3af;
+    --calendar-border: #374151;
+    --calendar-hover: #273449;
+    --calendar-today: #1e3a5f;
+    --calendar-today-border: #3b82f6;
+    --calendar-event: #1d4ed8;
+    --calendar-event-text: #ffffff;
+    --calendar-popup: #1f2937;
+}
+
+/* =========================================
+   ESTRUTURA GERAL
+========================================= */
+
+.rbc-calendar {
+    background: var(--calendar-bg);
+    color: var(--calendar-text);
+}
+
+.rbc-header,
+.rbc-month-view,
+.rbc-time-view,
+.rbc-agenda-view,
+.rbc-time-header,
+.rbc-time-content {
+    border-color: var(--calendar-border) !important;
+}
+
+.rbc-header {
+    background: var(--calendar-surface);
+    color: var(--calendar-text);
+    padding: 10px 4px;
+}
+
+.rbc-month-row,
+.rbc-day-bg,
+.rbc-time-header-content,
+.rbc-timeslot-group {
+    border-color: var(--calendar-border) !important;
+}
+
+.rbc-day-bg {
+    background: var(--calendar-bg);
+}
+
+.rbc-off-range-bg {
+    background: var(--calendar-surface);
+}
+
+.rbc-off-range {
+    color: var(--calendar-muted);
+}
+
+/* =========================================
+   DIA ATUAL
+========================================= */
+
+.rbc-today {
+    background: var(--calendar-today) !important;
+}
+
+.rbc-now .rbc-button-link {
+    color: var(--calendar-text);
+    font-weight: 700;
+}
+
+/* =========================================
+   TOOLBAR E NAVEGAÇÃO
+========================================= */
+
+.rbc-toolbar {
+    color: var(--calendar-text);
+}
+
+.rbc-toolbar button {
+    color: var(--calendar-text);
+    background: var(--calendar-bg);
+    border-color: var(--calendar-border);
+}
+
+.rbc-toolbar button:hover {
+    background: var(--calendar-hover);
+}
+
+.rbc-toolbar button:active,
+.rbc-toolbar button.rbc-active {
+    background: var(--calendar-hover);
+    color: var(--calendar-text);
+    box-shadow: none;
+}
+
+.rbc-toolbar-label {
+    color: var(--calendar-text);
+}
+
+/* =========================================
+   EVENTOS
+========================================= */
+
+.rbc-event {
+    background: var(--calendar-event);
+    color: var(--calendar-event-text);
+    border: none;
+}
+
+.rbc-event:focus {
+    outline: 2px solid var(--calendar-today-border);
+}
+
+.rbc-event-content {
+    color: inherit;
+}
+
+/* =========================================
+   INDICADOR DE MAIS EVENTOS
+========================================= */
+
+.rbc-show-more {
+    color: var(--calendar-text);
+    background: transparent;
+}
+
+.rbc-show-more:hover,
+.rbc-show-more:focus {
+    color: var(--calendar-text);
+    background: var(--calendar-hover);
+}
+
+/* =========================================
+   POPUP DE EVENTOS
+========================================= */
+
+.rbc-overlay {
+    background: var(--calendar-popup);
+    color: var(--calendar-text);
+    border: 1px solid var(--calendar-border);
+    box-shadow: 0 4px 12px rgb(0 0 0 / 15%);
+}
+
+.rbc-overlay-header {
+    color: var(--calendar-text);
+    border-bottom: 1px solid var(--calendar-border);
+}
+
+/* =========================================
+   HORÁRIOS
+========================================= */
+
+.rbc-label,
+.rbc-time-header-gutter,
+.rbc-time-gutter {
+    color: var(--calendar-muted);
+}
+
+.rbc-current-time-indicator {
+    background-color: #ef4444;
+}
+
+.rbc-day-slot .rbc-time-slot {
+    border-color: var(--calendar-border);
+}
+
+/* =========================================
+   AGENDA
+========================================= */
+
+.rbc-agenda-view table {
+    color: var(--calendar-text);
+    border-color: var(--calendar-border);
+}
+
+.rbc-agenda-view table thead th {
+    background: var(--calendar-surface);
+    color: var(--calendar-text);
+    border-color: var(--calendar-border);
+}
+
+.rbc-agenda-view table tbody td {
+    border-color: var(--calendar-border);
+}
+
+.rbc-agenda-date-cell,
+.rbc-agenda-time-cell {
+    color: var(--calendar-muted);
+}
+
+/* =========================================
+   SELEÇÃO
+========================================= */
+
+.rbc-selected-cell {
+    background: var(--calendar-today);
+}
+
+.calendario-semana .rbc-event-label {
+    display: none !important;
+}
+
+/* MÊS: centralizado horizontal e verticalmente */
+.calendario-month .rbc-event {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+.calendario-month .rbc-event-content {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100%;
+    height: 100%;
+}
+
+/* SEMANA: centralizado horizontal e verticalmente */
+.calendario-week .rbc-day-slot .rbc-event,
+.calendario-day .rbc-day-slot .rbc-event {
+    display: flex !important;
+    flex-flow: column nowrap !important;
+    align-items: stretch !important;
+}
+
+.calendario-week .rbc-day-slot .rbc-event-content,
+.calendario-day .rbc-day-slot .rbc-event-content {
+    display: flex !important;
+    flex: 1 1 auto !important;
+    align-items: center !important;
+    min-height: 0;
+    height: 100%;
+}
+
+/* SEMANA: alinhamento horizontal */
+.calendario-week .rbc-day-slot .rbc-event-content {
+    justify-content: center !important;
+    text-align: center;
+}
+
+/* DIA: mantém alinhamento à esquerda */
+.calendario-day .rbc-day-slot .rbc-event-content {
+    justify-content: flex-start !important;
+    text-align: left;
+}
+
+/* Esconde horários */
+.calendario-week .rbc-event-label,
+.calendario-day .rbc-event-label {
+    display: none !important;
+}
+
+.calendario-week .rbc-day-slot .rbc-events-container,
+.calendario-day .rbc-day-slot .rbc-events-container {
+    margin-right: 1px !important;
+    margin-left: 2px !important;
+}
+
+/* Cores padrão — tema claro */
+:root {
+    --agenda-text: #1e293b;
+    --agenda-header-bg: #e2e8f0;
+    --agenda-header-text: #0f172a;
+    --agenda-border: #cbd5e1;
+}
+
+/* Tema escuro */
+.dark {
+    --agenda-text: #f1f5f9;
+    --agenda-header-bg: #1e293b;
+    --agenda-header-text: #ffffff;
+    --agenda-border: #475569;
+}
+
+/* Tabela */
+.rbc-agenda-view .rbc-agenda-table {
+    border-color: var(--agenda-border) !important;
+}
+
+/* Cabeçalho */
+.rbc-agenda-view .rbc-agenda-table thead th {
+    background: var(--agenda-header-bg) !important;
+    color: var(--agenda-header-text) !important;
+    font-size: 15px !important;
+    font-weight: 700 !important;
+    padding: 10px 12px !important;
+    border-color: var(--agenda-border) !important;
+}
+
+/* Células */
+.rbc-agenda-view .rbc-agenda-table tbody td {
+    color: var(--agenda-text) !important;
+    font-size: 15px !important;
+    line-height: 1.5 !important;
+    padding: 10px 12px !important;
+    border-color: var(--agenda-border) !important;
+}
+
+/* Datas */
+.rbc-agenda-view .rbc-agenda-date-cell {
+    color: var(--agenda-text) !important;
+    font-weight: 600 !important;
+    white-space: nowrap;
+}
+
+/* Horários */
+.rbc-agenda-view .rbc-agenda-time-cell {
+    color: var(--agenda-text) !important;
+    font-weight: 500 !important;
+    white-space: nowrap;
+}
+
+/* Nome das aulas */
+.rbc-agenda-view .rbc-agenda-event-cell {
+    color: var(--agenda-text) !important;
+    font-size: 16px !important;
+    font-weight: 600 !important;
+}
+

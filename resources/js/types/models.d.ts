@@ -128,6 +128,11 @@ export interface Aula {
     tempo_de_deslocamento_formatado: string,
     distancia_formatada: string,
     taxa_de_deslocamento_formatada: string,
+    
+    // Usados somente no frontend 
+    removivel?: boolean
+    id_temporario: number
+    
 }
 
 export interface RelacionadasATurma {
@@ -147,7 +152,8 @@ export interface Pacote {
     valor_formatado: string;
     vigencia: string,
     aulas: Aula[],
-    turmas: Turma[]
+    turmas: Turma[],
+    alunos?: Aluno[]
 }
 
 export interface RelacionadasAoPacote {

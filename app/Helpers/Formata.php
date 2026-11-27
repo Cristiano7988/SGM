@@ -25,6 +25,8 @@ class Formata
     public static function data(string $data): string
     {
         try {
+            if (!$data) return "";
+
             return Carbon::parse($data)->format('d/m/Y');
         } catch (\Throwable $th) {
             return $data;

@@ -10,30 +10,35 @@ interface SelectContentProps {
     array: any[];
     error?: string;
     setData: Function;
+    disabled?: boolean;
 }
 
-export function SelectModelContent({ titulo, column, id, array, error, setData }: SelectContentProps) {
+export function SelectModelContent({ titulo, column, id, array, error, setData, disabled = false }: SelectContentProps) {
+
     return (
-        <div className='flex flex-col w-full gap-4'>
-            {titulo && <Label htmlFor={column} className='capitalize block font-medium text-white'>{titulo}</Label>}
+        <div className="flex flex-col w-full gap-2">
+            {titulo && <Label htmlFor={column} className="block capitalize font-medium text-gray-800 dark:text-gray-100" >{titulo}</Label>}
             {!!array?.length
                 ? <Select
+                    disabled={disabled}
                     onValueChange={(value) => setData(column, Number(value))}
-                    defaultValue={String(id)}
+                    value={id != null ? String(id) : ""}
                 >
-                    <SelectTrigger className="gap-2 min-w-56 cursor-pointer h-12 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
-                        <SelectValue placeholder="Filtrar" />
+                    <SelectTrigger id={column} className="h-12 min-w-56 gap-2 cursor-pointer border-gray-300 bg-white text-gray-900 hover:bg-gray-50 focus:ring-2 focus:ring-blue-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50">
+                        <SelectValue placeholder="Selecionar" />
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent className="border-gray-200 bg-white text-gray-900 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100">
                         {array.map(item => {
-                            var label;
+                            let label;
                             switch (column) {
                                 case 'endereco_id':
                                 case 'enderecos':
                                     label = `${item.logradouro}, ${item.numero}, ${item.complemento} - ${item.bairro}`;
                                     break;
                                 case 'pacote_id':
-                                    const aulas_na_semana = item.aulas_na_semana?.map((aula: Aula) => `${aula.dia_da_semana} às ${aula.horario}`);
+                                    const aulas_na_semana = item.aulas_na_semana?.map(
+                                        (aula: Aula) => `${aula.dia_da_semana} às ${aula.horario}`
+                                    );
                                     const plural = item.total_de_aulas !== 1 ? 'aulas' : 'aula';
                                     label = `${aulas_na_semana} - ${item.total_de_aulas} ${plural} por ${item.valor_formatado}`;
                                     break;
@@ -52,17 +57,20 @@ export function SelectModelContent({ titulo, column, id, array, error, setData }
                             const inativo = !item.ativo && 'ativo' in item;
                             const indisponivel = !item.disponivel && 'disponivel' in item;
 
-                            return <SelectItem
-                            key={item.id}
-                            value={String(item.id)}
-                            className={inativo || indisponivel ? "opacity-50" : ""}
-                        >
-                            {label}
-                        </SelectItem>})}
+                            return (
+                                <SelectItem
+                                    key={item.id}
+                                    value={String(item.id)}
+                                    className={`cursor-pointer text-gray-900 dark:text-gray-100 focus:bg-gray-100 focus:text-gray-900 dark:focus:bg-gray-700 dark:focus:text-gray-100 ${inativo || indisponivel ? 'opacity-50' : ''}`}
+                                    children={label}
+                                />
+                            );
+                        })}
                     </SelectContent>
                 </Select>
-                : <p className="text-red-400">Não há {titulo?.toLowerCase()} disponível no momento.</p>}
-                <ErrorLabel error={error} />
+                : <p className="text-sm text-red-600 dark:text-red-400">Não há {titulo?.toLowerCase()} disponível no momento.</p>
+            }
+            <ErrorLabel error={error} />
         </div>
     );
 }

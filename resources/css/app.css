@@ -77,6 +77,14 @@
     }
 }
 
+@layer components {
+    .chart-theme .MuiChartsAxis-tickLabel,
+    .chart-theme .MuiChartsLegend-label,
+    .chart-theme .MuiChartsLegend-root text {
+        fill: var(--foreground);
+    }
+}
+
 :root {
     --background: oklch(1 0 0);
     --foreground: oklch(0.145 0 0);
@@ -157,3 +165,6 @@
         @apply bg-background text-foreground;
     }
 }
+
+@import "react-big-calendar/lib/css/react-big-calendar.css";
+@import 'react-big-calendar/lib/addons/dragAndDrop/styles';

@@ -7,21 +7,28 @@ interface InputTimeContentProps {
     value: string;
     error?: string;
     setData: Function;
+    disabled?: boolean;
 }
 
-export function InputTimeContent({ titulo, column, value, error, setData }: InputTimeContentProps) {
+export function InputTimeContent({ titulo, column, value, error, setData, disabled = false }: InputTimeContentProps) {
     return (
         <div className="relative flex flex-col gap-4">
-            {titulo && <Label htmlFor={column} className='block font-medium text-white'>{titulo}</Label>}
+            {titulo && (
+                <Label
+                    htmlFor={column}
+                    className="block font-medium text-gray-800 dark:text-gray-100"
+                >
+                    {titulo}
+                </Label>
+            )}
             <input
+                id={column}
                 type="time"
                 name={column}
                 pattern="^([01]\d|2[0-3]):([0-5]\d)$"
                 title="Formato válido: HH:MM"
-                className="w-full p-3 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                style={{
-                    colorScheme: 'light',
-                }}
+                disabled={disabled}
+                className="w-full p-3 rounded-lg border border-gray-300 bg-white text-gray-900 hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:opacity-50 disabled:cursor-not-allowed dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:hover:border-gray-500 dark:[color-scheme:dark]"
                 value={value}
                 onChange={(e) => setData(column, e.target.value)}
             />

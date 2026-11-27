@@ -37,7 +37,7 @@ class Turma extends Model
         'descricao' => 'string'
     ];
 
-    protected $appends = ['vagas_preenchidas', 'paragrafos_da_descricao', 'valor_formatado'];
+    protected $appends = ['alunos', 'vagas_preenchidas', 'paragrafos_da_descricao', 'valor_formatado'];
 
     public function getValorFormatadoAttribute()
     {
@@ -61,6 +61,14 @@ class Turma extends Model
             ->whereRaw('matriculas_count < vagas_ofertadas')
             ->where('disponivel', true)
             ->get();
+    }
+
+    public function getAlunosAttribute()
+    {
+        return $this->aulas
+            ->flatMap(fn ($aula) => $aula->alunos)
+            ->unique('id')
+            ->values();
     }
 
     public function nucleo()
