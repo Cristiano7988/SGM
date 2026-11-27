@@ -10,6 +10,7 @@ services:
       - C:/Users/DarkC/.ssh:/root/.ssh
       - C:/Users/DarkC/.ssh:/www-data/.ssh
       - .:/var/www/html
+      - node_modules:/var/www/html/node_modules
     networks:
       - laravel
 
@@ -28,15 +29,23 @@ services:
       - laravel
 
   vite:
-    image: node:22-alpine  # Usando Node.js como base para o Vite
+    image: node:22-bookworm-slim
     container_name: laravel-vite
     restart: unless-stopped
     working_dir: /var/www/html
     ports:
-      - "5173:5173"  # Porta do Vite
+      - "5173:5173"
     volumes:
-      - .:/var/www/html
-    command: /bin/sh -c "npm install -g npm@11.2.0 && npm run dev"  # Instala as dependências e executa o Vite
+      - ./resources:/var/www/html/resources
+      - ./public:/var/www/html/public
+      - ./package.json:/var/www/html/package.json
+      - ./vite.config.ts:/var/www/html/vite.config.ts
+      - ./tsconfig.json:/var/www/html/tsconfig.json
+      - ./tailwind.config.js:/var/www/html/tailwind.config.js
+      - ./postcss.config.js:/var/www/html/postcss.config.js
+      - node_modules:/var/www/html/node_modules
+      - ./.env:/var/www/html/.env
+    command: /bin/sh -c "npm run dev"
     depends_on:
       - app
     networks:
@@ -44,3 +53,7 @@ services:
 
 networks:
   laravel:
+
+volumes:
+  node_modules:
+

@@ -1,39 +1,47 @@
-import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
-import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
+import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
     server: {
+        host: '0.0.0.0',
+        port: 5173,
+        origin: 'http://localhost:5173',
+
         watch: {
             usePolling: true,
+            interval: 1000,
         },
-        host: '0.0.0.0',  // Permite que o Vite seja acessível fora do contêiner
-        port: 5173,
-        hmr: {
-            host: process.env.HMR_HOST || 'localhost',
-            protocol: 'ws',
-            port: 5173,
-            clientPort: 5173,
+
+        cors: {
+            origin: 'http://localhost:8000',
         },
+    },
+    esbuild: {
+        jsx: 'automatic',
     },
     plugins: [
         laravel({
-            input: ['resources/css/app.css', 'resources/js/app.tsx'],
+            input: [
+                'resources/css/app.css',
+                'resources/js/app.tsx',
+            ],
             ssr: 'resources/js/ssr.tsx',
             refresh: true,
         }),
-        react(),
+        react({
+            fastRefresh: false,
+            babel: {
+                plugins: [],
+                parserOpts: {
+                    plugins: ['typescript', 'jsx'],
+                },
+            },
+        }),
         tailwindcss(),
+
+
+
     ],
-    esbuild: {
-        jsx: 'automatic',
-        // jsxInject: `import React from 'react'`,  // Isso injeta automaticamente o React em arquivos JSX/TSX
-    },
-    resolve: {
-        alias: {
-            'ziggy-js': resolve(__dirname, 'vendor/tightenco/ziggy'),
-        },
-    },
 });
