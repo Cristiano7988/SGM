@@ -8,6 +8,7 @@ use App\Http\Controllers\PacoteController;
 use App\Http\Controllers\TurmaController;
 use App\Http\Controllers\MatriculaController;
 use App\Http\Controllers\ProfessorController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Middleware\calculaIdadeDoAluno;
 use App\Http\Middleware\ChecaSeEAdmin;
 use Illuminate\Support\Facades\Route;
@@ -26,10 +27,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     /**
      * ROTAS DE USUÁRIO COMUM
-     */
-    Route::get('dashboard', function () {
-        return Inertia::render('dashboard');
-    })->name('dashboard');
+    */
+    Route::prefix('dashboard')->group(function () {
+        Route::get('/', [DashboardController::class, 'dashboard'])->name('dashboard');
+        Route::get('/linha/aulas', [DashboardController::class, 'aulas_em_linha'])->name('dashboard.linha.aulas');
+        Route::get('/funil/aulas', [DashboardController::class, 'models_em_funil'])->name('dashboard.funil.models');
+        Route::get('/barra/turmas', [DashboardController::class, 'turmas_em_barra'])->name('dashboard.barras.turmas');
+        Route::get('/torta/alunos', [DashboardController::class, 'alunos_em_torta'])->name('dashboard.torta.alunos');
+        Route::get('/{pacote}/aulas-mes',[PacoteController::class, 'aulasDoMes'] )->name('pacotes.aulas-mes');
+    });
 
     Route::middleware(calculaIdadeDoAluno::class)
         ->resource('nucleos', NucleoController::class)->only(['index', 'show']);
