@@ -1,10 +1,82 @@
 import Switch from '@mui/material/Switch';
 import { Label } from '@/components/ui/label';
 import Box from '@mui/material/Box';
-import { LineChart } from '@mui/x-charts';
+import { LineChart, ChartsTooltipContainer, useAxesTooltip } from '@mui/x-charts';
 import { useEffect, useState } from 'react';
 import CarregadorParaDados from './CarregadorParaDados';
 import axios from 'axios';
+
+function TooltipPersonalizado({ diasData = [] }: any) {
+    const tooltipData = useAxesTooltip();
+
+    const item = tooltipData?.[0];
+
+    if (!item) return null;
+
+    const dia = diasData[item.dataIndex];
+
+    if (!dia) return null;
+
+    const valor = Number(dia.valor_total_das_aulas) || 0;
+    const taxa = Number(dia.taxas_de_deslocamentos) || 0;
+    const custo = Number(dia.custos_de_deslocamentos) || 0;
+
+    const total = valor + taxa - custo;
+
+    const moeda = (numero: number) =>
+        numero.toLocaleString('pt-BR', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+        });
+
+    return (
+        <ChartsTooltipContainer trigger="axis">
+            <Box
+                sx={{
+                    backgroundColor: 'background.paper',
+                    color: 'text.primary',
+                    padding: 1.5,
+                    borderRadius: 1,
+                    boxShadow: 3,
+                    minWidth: 250,
+                }}
+            >
+                <div className="font-medium mb-2">
+                    {item.axisFormattedValue}
+                </div>
+
+                <div className="flex justify-between items-center gap-6 text-sm">
+                    <div className="flex items-center gap-2">
+                        <span className="w-3 h-0.5 bg-green-700" />
+                        <span className="text-gray-500">Valor R$</span>
+                    </div>
+                    <span>{moeda(valor)}</span>
+                </div>
+
+                <div className="flex justify-between items-center gap-6 text-sm">
+                    <div className="flex items-center gap-2">
+                        <span className="w-3 h-0.5 bg-blue-700" />
+                        <span className="text-gray-500">Taxa de des. R$</span>
+                    </div>
+                    <span>+{moeda(taxa)}</span>
+                </div>
+
+                <div className="flex justify-between items-center gap-6 text-sm">
+                    <div className="flex items-center gap-2">
+                        <span className="w-3 h-0.5 bg-red-600" />
+                        <span className="text-gray-500">Custo R$</span>
+                    </div>
+                    <span>-{moeda(custo)}</span>
+                </div>
+
+                <div className="border-t border-gray-300 dark:border-gray-600 mt-2 pt-2 flex justify-between items-center font-semibold">
+                    <span>Total R$</span>
+                    <span>{moeda(total)}</span>
+                </div>
+            </Box>
+        </ChartsTooltipContainer>
+    );
+}
 
 export default function AulasEmLinha({ mes }: any) {
     const [dias, setAulas] = useState([]);
@@ -46,6 +118,15 @@ export default function AulasEmLinha({ mes }: any) {
             : <>
                 <LineChart
                     height={200}
+                    slots={{
+                        tooltip: TooltipPersonalizado,
+                    }}
+                    slotProps={{
+                        tooltip: {
+                            trigger: 'axis',
+                            diasData,
+                        } as any,
+                    }}
                     sx={{
                         '& .MuiLineChart-line[data-series="taxas"]': {
                             display: 'none',

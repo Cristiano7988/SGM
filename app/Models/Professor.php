@@ -37,4 +37,9 @@ class Professor extends Model
             ->withPivot('mesma_pessoa')
             ->withTimestamps();
     }
+
+    public function deslocamentos()
+    {
+        return $this->hasMany(Deslocamento::class, "user_id");
+    }
 }

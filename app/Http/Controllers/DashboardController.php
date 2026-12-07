@@ -101,24 +101,104 @@ class DashboardController extends Controller
         $mes = $request->input('mes', now()->format('Y-m'));
 
         $inicio = Carbon::createFromFormat('!Y-m', $mes)->startOfMonth();
-        $fim = $inicio->copy()->endOfMonth();
+        $fim = $inicio->copy()->addMonth()->startOfMonth();
 
-        $alunos = Aluno::selectRaw("
-                alunos.id,
-                nome as label,
-                ROUND(SUM(aulas.valor), 2) as value
-            ")
-            ->join('alunos_aulas', 'alunos_aulas.aluno_id', '=', 'alunos.id')
-            ->join('aulas', 'aulas.id', '=', 'alunos_aulas.aula_id')
-            ->whereBetween('aulas.dia', [
-                $inicio->format('Y-m-d'),
-                $fim->format('Y-m-d')
+        $alunos = Aluno::whereHas('aulas', function ($query) use ($inicio, $fim) {
+                $query->whereBetween('dia', [
+                    $inicio->format('Y-m-d'),
+                    $fim->format('Y-m-d')
+                ]);
+            })
+            ->with([
+                'aulas' => function ($query) use ($inicio, $fim) {
+                    $query->whereBetween('dia', [
+                        $inicio->format('Y-m-d'),
+                        $fim->format('Y-m-d')
+                    ])->with([
+                        'deslocamentos',
+                        'alunos:id',
+                    ]);
+                }
             ])
-            ->groupBy('alunos.id', 'alunos.nome')
+            ->orderBy('nome', 'asc')
             ->get()
             ->map(fn ($aluno) => [
-                ...$aluno->toArray(),
-                'color' => '#' . substr(md5($aluno->id), 0, 6),
+
+                // VALOR DAS AULAS
+                'valor_da_aula' => [
+                    'id' => $aluno->id,
+                    'label' => $aluno->nome,
+                    'value' => round(
+                        $aluno->aulas->sum('valor'),
+                        2
+                    ),
+                    'color' => $aluno->corGrafico(),
+                ],
+
+                // CUSTO DE DESLOCAMENTO DIVIDIDO ENTRE OS ALUNOS
+                'custo_de_deslocamento' => [
+                    'id' => $aluno->id,
+                    'label' => $aluno->nome,
+                    'value' => round(
+                        $aluno->aulas->sum(function ($aula) {
+                            $quantidadeAlunos = max($aula->alunos->count(), 1);
+
+                            return $aula->deslocamentos->sum('custo')
+                                / $quantidadeAlunos;
+                        }),
+                        2
+                    ),
+                    'color' => $aluno->corGrafico(),
+                ],
+
+                // TAXA DE DESLOCAMENTO DIVIDIDA ENTRE OS ALUNOS
+                'taxa_de_deslocamento' => [
+                    'id' => $aluno->id,
+                    'label' => $aluno->nome,
+                    'value' => round(
+                        $aluno->aulas->sum(function ($aula) {
+                            $quantidadeAlunos = 1;//max($aula->alunos->count(), 1);
+
+                            return $aula->taxa_de_deslocamento
+                                / $quantidadeAlunos;
+                        }),
+                        2
+                    ),
+                    'color' => $aluno->corGrafico(),
+                ],
+
+                // TOTAL BRUTO
+                'total_bruto' => [
+                    'id' => $aluno->id,
+                    'label' => $aluno->nome,
+                    'value' => round(
+                        $aluno->aulas->sum(function ($aula) {
+                            $quantidadeAlunos = max($aula->alunos->count(), 1);
+                            $taxa = $aula->taxa_de_deslocamento / $quantidadeAlunos;
+
+                            return $aula->valor + $taxa;
+                        }),
+                        2
+                    ),
+                    'color' => $aluno->corGrafico(),
+                ],
+
+                // TOTAL LIQUIDO
+                'total_liquido' => [
+                    'id' => $aluno->id,
+                    'label' => $aluno->nome,
+                    'value' => round(
+                        $aluno->aulas->sum(function ($aula) {
+                            $quantidadeAlunos = max($aula->alunos->count(), 1);
+                            $taxa = $aula->taxa_de_deslocamento / $quantidadeAlunos;
+                            $custo = $aula->deslocamentos->sum('custo') / $quantidadeAlunos;
+
+                            return $aula->valor + $taxa - $custo;
+                        }),
+                        2
+                    ),
+                    'color' => $aluno->corGrafico(),
+                ],
             ]);
 
         return response()->json($alunos);

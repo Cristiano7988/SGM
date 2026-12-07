@@ -107,4 +107,9 @@ class Aula extends Model
         // remover após aajustar pro adrão
         return $this->belongsToMany(Aluno::class, 'alunos_aulas')->withTimestamps();
     }
+
+    public function deslocamentos()
+    {
+        return $this->hasMany(Deslocamento::class, 'aula_id');
+    }
 }

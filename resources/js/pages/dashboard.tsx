@@ -69,12 +69,12 @@ export default function Dashboard(props: any) {
                     />
                 </div>
 
-                <AulasEmLinhas mes={props.mes} />
+                <AulasEmLinhas mes={mes} />
 
                 <div className="grid auto-rows-min gap-2 md:grid-cols-3">
-                    <ModelsEmFunil mes={props.mes} />
-                    <TurmasEmBarra mes={props.mes} />
-                    <AlunosEmTorta mes={props.mes} />
+                    <ModelsEmFunil mes={mes} />
+                    <TurmasEmBarra mes={mes} />
+                    <AlunosEmTorta mes={mes} />
                 </div>
             </div>
         </AppLayout>
