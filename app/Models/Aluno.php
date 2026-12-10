@@ -20,6 +20,20 @@ class Aluno extends Model
         'data_de_nascimento' => 'date',
     ];
 
+    public function corGrafico(): string
+    {
+        // Distribui as cores pelo círculo cromático.
+        $hash = hash('sha256', (string) $this->id);
+
+        $hue = fmod($this->id * 137.508, 360);
+
+        // Pequenas variações para ampliar a quantidade de combinações.
+        $saturacao = 76 + (hexdec(substr($hash, 0, 2)) % 11);
+        $luminosidade = 49 + (hexdec(substr($hash, 2, 2)) % 8);
+
+        return "hsl({$hue}, {$saturacao}%, {$luminosidade}%)";
+    }
+
     protected $appends = [
         'data_de_nascimento_formatada',
         'idade',

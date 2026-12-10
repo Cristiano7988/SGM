@@ -22,6 +22,8 @@ export interface Professor {
     imagem: string;
     pivot: UserProfessor;
     users?: User[];
+    
+    user: User;
 }
 
 export interface Endereco {
@@ -104,37 +106,60 @@ export interface Turma {
     nucleo_id: number,
     nucleo: Nucleo;
     professor_id: number;
-    professor: Prrofessor;
+    professor: Professor;
 }
 
 export interface Aula {
-    id: number,
-    horario: string,
-    dia: string,
-    dia_formatado: string,
-    dia_da_semana: string,
-    pacote_id: number,
-    turma?: Turma,
-    turma_id: number,
-    pacote?: Pacote,
-    endereco_id: number,
-    endereco?: Endereco,
-    alunos: Aluno[],
-    valor: number,
-    tempo_de_deslocamento: number,
-    distancia: number,
-    taxa_de_deslocamento: number,
-    valor_formatado: string,
-    tempo_de_deslocamento_formatado: string,
-    distancia_formatada: string,
-    taxa_de_deslocamento_formatada: string,
-    
-    // Usados somente no frontend 
-    removivel?: boolean
-    id_temporario: number
-    
+    id: number;
+    horario: string;
+    dia: string;
+    dia_formatado: string;
+    dia_da_semana: string;
+
+    pacote_id?: number;
+    pacote?: Pacote;
+
+    turma?: Turma;
+    turma_id: number;
+
+    endereco_id: number;
+    endereco?: Endereco;
+
+    alunos: Aluno[];
+    deslocamentos: Deslocamento[];
+
+    valor: number;
+    tempo_de_deslocamento: number;
+    distancia: number;
+    taxa_de_deslocamento: number;
+
+    valor_formatado: string;
+    tempo_de_deslocamento_formatado: string;
+    distancia_formatada: string;
+    taxa_de_deslocamento_formatada: string;
+
+    // Usados somente no frontend
+    removivel?: boolean;
+    id_temporario?: number;
+    pacote_temporario_id?: string;
 }
 
+export interface Meio {
+    id: number;
+    nome: string;
+}
+
+export interface Deslocamento {
+    id: number;
+    aula_id: number;
+    user_id: number;
+    origem_id: number;
+    partida: string;
+    destino_id: number;
+    chegada: string;
+    meio: Meio;
+    custo: number;
+}
 export interface RelacionadasATurma {
     nucleo: Nucleo;
     pacotes: Pacote[];
@@ -145,15 +170,18 @@ export interface RelacionadasATurma {
 // Pacote
 
 export interface Pacote {
-    id: number;
+    id?: number;
     ativo: boolean;
     turma?: Turma;
     valor: number;
     valor_formatado: string;
-    vigencia: string,
-    aulas: Aula[],
-    turmas: Turma[],
-    alunos?: Aluno[]
+    vigencia: string;
+
+    aulas: (Aula[] | EventoCalendario)[];
+    turmas: Turma[];
+    alunos?: Aluno[];
+
+    id_temporario?: string;
 }
 
 export interface RelacionadasAoPacote {

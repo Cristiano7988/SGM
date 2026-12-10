@@ -1,0 +1,69 @@
+
+.embla {
+    display: grid;
+    gap: 1rem;
+    justify-items: center;
+    width: 100%;
+    max-width: 100%;
+    margin: auto;
+    --slide-spacing: .5rem;
+    --slide-size: 20%;
+}
+
+.embla__viewport {
+    overflow: hidden;
+    width: 100%;
+}
+
+.embla__container {
+    display: flex;
+    touch-action: pan-y pinch-zoom;
+    margin-left: calc(var(--slide-spacing) * -1);
+}
+
+.embla__slide {
+    flex: 0 0 var(--slide-size);
+    min-width: 0;
+    padding-left: var(--slide-spacing);
+}
+
+.embla__slide__number {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.embla__controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 1.5rem;
+}
+
+.embla__buttons {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.embla__controls button {
+    cursor: pointer;
+}
+
+.embla__controls button:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+    .embla {
+        --slide-size: 50%;
+    }
+}
+
+@media (max-width: 480px) {
+    .embla {
+        --slide-size: 85%;
+    }
+}

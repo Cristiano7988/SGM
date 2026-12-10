@@ -11,6 +11,7 @@ import {
     RelacionadasAData,
     Aluno,
     RelacionadasAoAluno,
+    Aula,
  } from './models';
 
 export interface Auth {
@@ -80,8 +81,26 @@ export interface CreatePropsNucleo extends EditPropsNucleo {};
 
 export interface IndexPropsPacote extends IndexProps<Pacote>, RelacionadasAoPacote {};
 export interface ShowPropsPacote { pacote: Pacote & RelacionadasAoPacote; };
-export interface EditPropsPacote extends Props, FormProps, RelacionadasAoPacote { pacote: Pacote; pacote_inicial: Pacote; enderecos: Endereco[]; alunos: Aluno[], aulas: Aula[]; };
-export interface CreatePropsPacote extends EditPropsPacote {};
+export interface EditPropsPacote extends Props, FormProps, RelacionadasAoPacote {
+    pacote: Pacote;
+    pacotesDisponiveis: Pacote[];
+    pacote_inicial: Pacote; 
+    enderecos: Endereco[];
+    alunos: Aluno[];
+    aulas: EventoCalendario[];
+    meios: Meio[];
+    professores: Professor[];
+    turmas: Turma[];
+};
+export interface CreatePropsPacote extends EditPropsPacote {
+    session: any;
+    pacotesDisponiveis: Pacote[];
+    turmas: Turma[];
+    enderecos: Endereco[];
+    alunos: Aluno[];
+    aulas: Aula[];
+    meios: Meio[];
+};
 
 // Turma
 
@@ -108,6 +127,73 @@ export interface FiltrosType {
 // Form Elements
 export type FormProps<T> = T & Record<string, any>;
 
+interface GerenciadorDePacotesProps {
+    pacotesDisponiveis: PacoteGerenciado[];
+    turmas: Turma[];
+    enderecos: Endereco[];
+    alunos: Aluno[];
+    aulas: EventoCalendario[];
+    data: Date;
+    children?: (props: {
+        pacotes: PacoteGerenciado[];
+        pacoteSelecionado: PacoteGerenciado | null;
+        eventos: EventoCalendario[];
+        setEventos: React.Dispatch<React.SetStateAction<EventoCalendario[]>>;
+        selecionarPacoteDoEvento: (evento: EventoCalendario) => void;
+        atualizarPacote: (pacote: PacoteGerenciado) => void;
+        atualizarAula: (aula: EventoCalendario) => void;
+        adicionarAula: (aula: EventoCalendario) => void;
+        removerAula: (aula: EventoCalendario) => void;
+    }) => React.ReactNode;
+}
+
+export interface FormPacoteProps {
+    aula: EventoCalendario | null;
+    setAula: (aula: EventoCalendario | null) => void;
+
+    related: {
+        turmas: Turma[];
+        enderecos: Endereco[];
+        alunos: Aluno[];
+        aulas: EventoCalendario[];
+        meios: Meio[];
+        professores: Professor[];
+    };
+
+    aulaPadrao: EventoCalendario | null;
+
+    pacoteSelecionado: PacoteGerenciado | null;
+    eventos: EventoCalendario[];
+
+    setEventos: React.Dispatch<React.SetStateAction<EventoCalendario[]>>;
+    aoSelecionarPacoteDoEvento: (evento: EventoCalendario) => void;
+    aoAtualizarPacote: (pacote: PacoteGerenciado) => void;
+    aoAtualizarData: (data: Date) => void;
+}
+
+export type DirecaoCarregamento = "PREV" | "NEXT" | null;
+
+export interface CalendarioProps {
+    pacoteSelecionadoId?: number | null;
+    pacoteSelecionadoTemporarioId?: string | null;
+    
+    data: Date;
+    eventos: EventoCalendario[];
+    view: "month" | "week" | "day";
+
+    direcaoCarregando: DirecaoCarregamento;
+    
+    onNavigate: (data: Date) => void;
+    onView: (view: "month" | "week" | "day") => void;
+    onDoubleClickEvento: (evento: EventoCalendario) => void;
+
+    onSelectSlot: (slot : SlotInfo) => void;
+    onSelectEvent: (evento: EventoCalendario) => void;
+    onEventDrop: (evento: EventoCalendario) => void;
+
+    eventoBloqueado: (evento: EventoCalendario) => boolean;
+}
+
 // Props
 
 export interface Props {
@@ -119,3 +205,17 @@ export interface IndexProps<T> extends Props {
     pagination: Pagination<T>,
     [key: string]: any;
 }
+
+export interface EventoCalendario extends Aula {
+    start: Date;
+    end: Date;
+    title: string;
+}
+
+export type PacoteGerenciado = Pacote & {
+    id_temporario?: string;
+    ativo?: boolean;
+    valor?: number;
+    aulas: EventoCalendario[];
+    title?: string;
+};

@@ -43,10 +43,12 @@ class Deslocamento extends Model
     public static function meios(): array
     {
         return collect(self::MEIOS)
-            ->map(fn ($nome, $id) => [
-                'id' => $id,
-                'nome' => $nome,
-            ])
+            ->map(function ($nome, $id) {
+                return [
+                    'id' => $id,
+                    'nome' => $nome,
+                ];
+            })
             ->values()
             ->all();
     }

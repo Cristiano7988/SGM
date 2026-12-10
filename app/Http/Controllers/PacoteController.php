@@ -9,10 +9,12 @@ use App\Models\Turma;
 use App\Models\Pacote;
 use App\Models\Aula;
 use App\Models\Aluno;
+use App\Models\Professor;
 use App\Models\Matricula;
 use App\Models\User;
 use App\Models\Endereco;
 use App\Models\Nucleo;
+use App\Models\Deslocamento;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Illuminate\Support\Carbon;
@@ -61,79 +63,6 @@ class PacoteController extends Controller
                 ? redirect()->route('dashboard')
                 : response($mensagem);
         }
-    }
-
-    /**
-     * Show the form for creating a new resource.
-     *
-     */
-    public function create()
-    {
-        $user = auth()->user();
-        if ($user && $user->is_admin) {
-            $enderecos = Endereco::all();
-            $turmas = Turma::all();
-            $alunos = Aluno::all();
-        } else {
-            // endereços relacionados aos alunos do usuário
-            $enderecosDosAlunos = $user->getEnderecosDosAlunos();
-    
-            $turmas = Nucleo::getTurmas($user->alunos->pluck("meses"));
-            $alunos = $user->alunos;
-
-            // endereços relacionados aos usuários dos professores responsáveis pelas turmas pertencentes aos núcleos disponíveis para os alunos do usuário logado
-            $enderecosDosProfessores = $turmas->pluck("professor.user.endereco");
-
-            // Merge das turmas pertencentes aos núcleos voltados para os alunos do usuário logado 
-            $enderecos = $enderecosDosAlunos
-                ->concat($enderecosDosProfessores)
-                ->filter()
-                ->unique('id')
-                ->values();
-        }
-
-        $aulas = Aula::with(['alunos', 'endereco'])->get()->map(fn ($aula) => [
-            ...$aula->toArray(),
-
-            'title' => $aula->alunos->pluck('nome')->join(' - '),
-
-            'start' => Carbon::parse($aula->dia)
-                ->setTimeFromTimeString(Carbon::parse($aula->horario)->format('H:i:s'))
-                ->toIso8601String(),
-
-            'end' => Carbon::parse($aula->dia)
-                ->setTimeFromTimeString(Carbon::parse($aula->horario)->format('H:i:s'))
-                ->addHour()
-                ->toIso8601String(),
-
-        ])->values();
-
-        $pacote = new Pacote([
-            "valor" => 0,
-            "ativo" => 0
-        ]);
-        $aula = new Aula([
-            'dia' => "",
-            'horario' => "00:00",
-            'valor' => 0,
-            'tempo_de_deslocamento' => 0,
-            'distancia' => 0,
-            'taxa_de_deslocamento' => 0,
-        ]);
-
-        $aula->setRelation('turma', $turmas[0]);
-        $aula->setRelation('alunos', collect([$alunos[1]]));
-        $aula->setRelation('endereco', $enderecos[0]);
-        $pacote->setRelation('aulas', collect([$aula]));
-
-        return Inertia::render('pacotes/create', [
-            'pacote_inicial' => $pacote,
-            'turmas' => $turmas,
-            'enderecos' => $enderecos,
-            'turmas' => $turmas->load("professor"),
-            'alunos' => $alunos,
-            'aulas' => $aulas,
-        ]);
     }
 
     /**
@@ -188,15 +117,29 @@ class PacoteController extends Controller
 
             $mensagem = "Pacote {$pacote->vigencia} criado.";
         
-            return isWeb()
-                ? redirect()->route('pacotes.index')->with('success', $mensagem)
-                : response($mensagem);
+            $pacote->load([
+                'aulas.alunos',
+                'aulas.turma',
+                'aulas.endereco',
+                'aulas.deslocamentos',
+            ]);
+
+            return response()->json([
+                'session' => ['success' => $mensagem, 'error' => null],
+                'pacote' => $pacote,
+            ]);
         } catch (\Throwable $th) {
             $mensagem = Trata::erro($th);
 
-            return isWeb()
-                ? redirect()->route('pacotes.index')->with('error', $mensagem)
-                : response($mensagem);
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'session' => ['error' => $mensagem, 'success' => null],
+                ], 500);
+            }
+
+            return redirect()
+                ->route('pacotes.index')
+                ->with('error', $mensagem);
         }
     }
 
@@ -225,19 +168,22 @@ class PacoteController extends Controller
         }
     }
 
-    public function aulasDoMes(Request $request, Pacote $pacote)
+    public function aulasDoMes(Request $request)
     {
         $mes = $request->query('mes', now()->format('Y-m'));
 
-        if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $mes)) return response()->json(['message' => 'Mês inválido.'], 422);
+        if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $mes)) return response()->json(['session' => ['error' => 'Mês inválido.'], 'success' => null], 422);
 
         $inicioMes = Carbon::createFromFormat('!Y-m', $mes)->startOfMonth();
-        $fimMes = $inicioMes->copy()->endOfMonth();
+        $fimMes = $inicioMes->copy()->addMonth()->startOfMonth();
+
+        $inicioMes->subDay();
 
         $aulas = Aula::with([
                 'endereco',
                 'alunos',
                 'turma',
+                'deslocamentos'
             ])
             ->whereBetween('dia', [
                 $inicioMes->toDateString(),
@@ -251,35 +197,36 @@ class PacoteController extends Controller
                     Carbon::parse($aula->getRawOriginal('horario'))->format('H:i:s')
                 );
 
-                return [
-                    ...$aula->getAttributes(),
+                return array_merge($aula->getAttributes(), [
                     'endereco' => $aula->endereco
                         ? $aula->endereco->getAttributes()
                         : null,
+                    'deslocamentos' => $aula->deslocamentos
+                        ->map(function ($deslocamento) {
+                            return $deslocamento->toArray();
+                        })
+                        ->values(),
                     'alunos' => $aula->alunos->map(function ($aluno) {
                         return $aluno->getAttributes();
                     })->values(),
                     'turma' => $aula->turma
-                        ? [
-                            ...$aula->turma->getAttributes(),
+                        ? array_merge($aula->turma->getAttributes(), [
                             'professor' => $aula->turma->professor
-                                ? [
-                                    ...$aula->turma->professor->getAttributes(),
+                            ? array_merge($aula->turma->professor->getAttributes(), [
                                     'user' => $aula->turma->professor->user
-                                        ? [
-                                            ...$aula->turma->professor->user->getAttributes(),
+                                ? array_merge($aula->turma->professor->user->getAttributes(), [
                                             'endereco' => $aula->turma->professor->user->endereco
                                                 ? $aula->turma->professor->user->endereco->getAttributes()
                                                 : null,
-                                        ] : null,
-                                ] : null,
-                        ] : null,
+                                ]) : null,
+                            ]) : null,
+                        ]) : null,
                     'title' => $aula->alunos->pluck('nome')->join(' - '),
                     'start' => $inicio->toIso8601String(),
                     'end' => $inicio->copy()
                         ->addHour()
                         ->toIso8601String(),
-                ];
+                ]);
             })->values();
 
         return response()->json([
@@ -293,7 +240,7 @@ class PacoteController extends Controller
      *
      * @param  \App\Models\Pacote  $pacote
      */
-    public function edit(Request $request, Pacote $pacote)
+    public function create(Request $request, Pacote $pacote = null)
     {
         try {
             $mes = $request->query('mes')
@@ -306,35 +253,13 @@ class PacoteController extends Controller
 
             session()->put('pacotes.mes', $mes);
 
-            $inicioMes = Carbon::createFromFormat('!Y-m', $mes)
-                ->startOfMonth();
+            $inicioMes = Carbon::createFromFormat('!Y-m', $mes)->startOfMonth();
+            $fimMes = $inicioMes->copy()->addMonth()->startOfMonth();
 
-            $fimMes = $inicioMes->copy()->endOfMonth();
-
-            $dataInicio = $inicioMes->toDateString();
-            $dataFim = $fimMes->toDateString();
+            $inicioMes->subDay();
 
             $user = auth()->user();
 
-            $temRegistros = Aula::whereBetween('dia', [
-                $dataInicio,
-                $dataFim
-            ])->exists();
-
-            if (!$temRegistros) {
-                Inertia::render('pacotes/edit', [
-                    'pacote' => [
-                        ...$pacote->getAttributes(),
-                        'aulas' => $aulasPacote,
-                    ],
-                    'aulas' => [],
-                    'turmas' => [],
-                    'enderecos' => [],
-                    'alunos' => [],
-                    'mes' => $mes,
-                ]);
-            }
-            
             $turmas = Turma::all()->load(['professor']);
             $enderecos = $user && $user->is_admin
                 ? Endereco::all()
@@ -344,56 +269,23 @@ class PacoteController extends Controller
                 ? Aluno::all()
                 : $user->alunos;
 
+            $professores = $user && $user->is_admin
+                ? Professor::all()
+                : '$user->alunos';
+
             // Aulas pertencentes ao pacote que está sendo editado.
-            $pacote->load([
-                'aulas.endereco',
-                'aulas.alunos',
-                'aulas.turma.professor.users.endereco'
-            ]);
-
-            $aulasPacote = $pacote->aulas->map(function ($aula) {
-                $inicio = \Carbon\Carbon::parse($aula->dia)
-                    ->setTimeFromTimeString(\Carbon\Carbon::parse($aula->horario)->format('H:i:s'));
-
-                return [
-                    ...$aula->attributesToArray(),
-                    'endereco' => $aula->endereco
-                        ? $aula->endereco->getAttributes()
-                        : null,
-                    'alunos' => $aula->alunos->map(function ($aluno) {
-                        return $aluno->getAttributes();
-                    })->values(),
-                    'turma' => $aula->turma
-                        ? [
-                            ...$aula->turma->getAttributes(),
-                            'valor_formatado' => $aula->turma->valor_formatado,
-                            'professor' => $aula->turma->professor
-                                ? [
-                                    ...$aula->turma->professor->getAttributes(),
-                                    'user' => $aula->turma->professor->user
-                                        ? [
-                                            ...$aula->turma->professor->user->getAttributes(),
-                                            'endereco' => $aula->turma->professor->user->endereco
-                                                ? $aula->turma->professor->user->endereco->getAttributes()
-                                                : null,
-                                        ] : null,
-                                ] : null,
-                        ] : null,
-                    'title' => $aula->alunos->pluck('nome')->join(' - '),
-                    'start' => $inicio->toIso8601String(),
-                    'end' => $inicio->copy()->addHour()->toIso8601String(),
-                ];
-            })->values();
+            $aulasPacote = collect();
 
             // Todas as aulas cadastradas, independentemente do pacote.
             $queryAulas = Aula::with([
                     'endereco',
                     'alunos',
+                    'deslocamentos',
                     'turma',
                 ])
                 ->whereBetween('dia', [
-                    $dataInicio,
-                    $dataFim
+                    $inicioMes,
+                    $fimMes
                 ])
                 ->get();
 
@@ -401,50 +293,73 @@ class PacoteController extends Controller
                 $inicio = Carbon::parse($aula->getRawOriginal('dia'))
                     ->setTimeFromTimeString(\Carbon\Carbon::parse($aula->getRawOriginal('horario'))->format('H:i:s'));
 
-                return [
-                    ...$aula->getAttributes(),
+                return array_merge($aula->getAttributes(), [
                     'endereco' => $aula->endereco
                         ? $aula->endereco->getAttributes()
                         : null,
                     'alunos' => $aula->alunos->map(function ($aluno) {
                         return $aluno->getAttributes();
                     })->values(),
+                    'deslocamentos' => $aula->deslocamentos
+                        ->map(function ($deslocamento) {
+                            return $deslocamento->getAttributes();
+                        })
+                        ->values(),
                     'turma' => $aula->turma
-                        ? [
-                            ...$aula->turma->getAttributes(),
+                        ? array_merge($aula->turma->getAttributes(), [
                             'valor_formatado' => $aula->turma->valor_formatado,
                             'professor' => $aula->turma->professor
-                                ? [
-                                    ...$aula->turma->professor->getAttributes(),
+                                ? array_merge($aula->turma->professor->getAttributes(), [
                                     'user' => $aula->turma->professor->user
-                                        ? [
-                                            ...$aula->turma->professor->user->getAttributes(),
+                                        ? array_merge($aula->turma->professor->user->getAttributes(), [
                                             'endereco' => $aula->turma->professor->user->endereco
                                                 ? $aula->turma->professor->user->endereco->getAttributes()
                                                 : null,
-                                        ] : null,
-                                ] : null,
-                        ] : null,
+                                        ]) : null,
+                                    ]) : null,
+                                ]) : null,
                     'title' => $aula->alunos->pluck('nome')->join(' - '),
                     'start' => $inicio->toIso8601String(),
                     'end' => $inicio->copy()->addHour()->toIso8601String(),
-                ];
+                ]);
             });
- 
+
+            // Identifica todos os pacotes que possuem aulas cadastradas.
+            // Identifica os pacotes que possuem aulas cadastradas.
+            $idsPacotes = Aula::query()
+                ->whereNotNull('pacote_id')
+                ->distinct()
+                ->pluck('pacote_id');
+
+            $idsPacotes = $idsPacotes->unique()->values();
+
+            // Carrega os pacotes e todas as suas aulas.
+            $pacotesDisponiveis = Pacote::query()
+                ->whereIn('id', $idsPacotes)
+                ->with([
+                    'aulas.endereco',
+                    'aulas.alunos',
+                    'aulas.turma.professor.users.endereco',
+                    'aulas.deslocamentos'
+                ])
+                ->get()
+                ->map(function ($pacoteDisponivel) {
+                    return array_merge($pacoteDisponivel->getAttributes(), [
+                        'aulas' => $pacoteDisponivel->aulas,
+                    ]);
+                })
+                ->values();
+
             return Inertia::render('pacotes/edit', [
-                'pacote' => [
-                    ...$pacote->getAttributes(),
-                    'aulas' => $aulasPacote,
-                ],
+                'pacotesDisponiveis' => $pacotesDisponiveis,
                 'aulas' => $todasAulas,
                 'turmas' => $turmas->map(function ($turma) {
-                    return [
-                        ...$turma->getAttributes(),
+                    return array_merge($turma->getAttributes(), [
                         'valor_formatado' => $turma->valor_formatado,
                         'professor' => $turma->professor
                             ? $turma->professor->getAttributes()
                             : null,
-                    ];
+                    ]);
                 })->values(),
                 'enderecos' => $enderecos->map(function ($endereco) {
                     return $endereco->getAttributes();
@@ -452,12 +367,53 @@ class PacoteController extends Controller
                 'alunos' => $alunos->map(function ($aluno) {
                     return $aluno->getAttributes();
                 })->values(),
+                'professores' => $professores->map(function ($professor) {
+                    return $professor->getAttributes();
+                })->values(),
+                'meios' => Deslocamento::meios(),
                 'mes' => $mes,
             ]);
         } catch (\Throwable $th) {
             $mensagem = Trata::erro($th);
 
             return redirect()->route('pacotes.index');
+        }
+    }
+
+    private function sincronizarDeslocamentos(Aula $aula, array $deslocamentos)
+    {
+        $idsRecebidos = collect($deslocamentos)
+            ->pluck('id')
+            ->filter()
+            ->values()
+            ->all();
+
+        // Remove somente os deslocamentos que foram retirados da modal.
+        $aula->deslocamentos()
+            ->whereNotIn('id', $idsRecebidos)
+            ->delete();
+
+        foreach ($deslocamentos as $dados) {
+            $id = $dados['id'] ?? null;
+
+            $deslocamentoData = [
+                'custo' => $dados['custo'] ?? null,
+                'meio' => $dados['meio'] ?? 'carro',
+                'partida' => $dados['partida'] ?? null,
+                'chegada' => $dados['chegada'] ?? null,
+                'origem_id' => $dados['origem_id'] ?? null,
+                'destino_id' => $dados['destino_id'] ?? null,
+            ];
+
+            if ($id) {
+                $deslocamento = $aula->deslocamentos()->findOrFail($id);
+
+                $deslocamento->update($deslocamentoData);
+            } else {
+                $aula->deslocamentos()->create(array_merge($deslocamentoData, [
+                    'user_id' => auth()->id(),
+                ]));
+            }
         }
     }
 
@@ -480,14 +436,13 @@ class PacoteController extends Controller
 
                 $aulasRecebidas = $dadosValidados['aulas'] ?? [];
 
-                // IDs das aulas que continuam no pacote
                 $idsRecebidos = collect($aulasRecebidas)
                     ->pluck('id')
                     ->filter()
                     ->values()
                     ->all();
 
-                // Exclui somente as aulas que foram desmarcadas
+                // Exclui somente as aulas que foram desmarcadas.
                 $pacote->aulas()
                     ->whereNotIn('id', $idsRecebidos)
                     ->get()
@@ -499,40 +454,72 @@ class PacoteController extends Controller
                 foreach ($aulasRecebidas as $aulaData) {
                     $alunoIds = $aulaData['aluno_ids'] ?? [];
 
-                    unset($aulaData['aluno_ids']);
+                    // Se não vier a propriedade, preserva os deslocamentos existentes.
+                    $deslocamentosRecebidos = $aulaData['deslocamentos'] ?? null;
+
+                    unset(
+                        $aulaData['aluno_ids'],
+                        $aulaData['deslocamentos']
+                    );
 
                     if (!empty($aulaData['id'])) {
-                        // Atualiza uma aula que já existe
                         $aula = $pacote->aulas()
                             ->findOrFail($aulaData['id']);
 
                         $aula->update($aulaData);
                     } else {
-                        // Cria uma aula nova
                         unset($aulaData['id']);
 
                         $aula = $pacote->aulas()->create($aulaData);
                     }
 
-                    // Atualiza os alunos vinculados à aula
+                    // Atualiza os alunos vinculados à aula.
                     $aula->alunos()->sync($alunoIds);
+
+                    // Sincroniza os deslocamentos, quando enviados.
+                    if (is_array($deslocamentosRecebidos)) {
+                        $this->sincronizarDeslocamentos(
+                            $aula,
+                            $deslocamentosRecebidos
+                        );
+                    }
                 }
             });
 
             $pacote->refresh();
 
+            $pacote->load([
+                'aulas.alunos',
+                'aulas.turma',
+                'aulas.endereco',
+                'aulas.deslocamentos',
+            ]);
+
             $mensagem = "Pacote {$pacote->vigencia} editado.";
 
-            return isWeb()
-                ? redirect()->route('pacotes.edit', $pacote->id)->with('success', $mensagem)
-                : response($mensagem);
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'session' => ['success' => $mensagem, 'error' => null],
+                    'pacote' => $pacote,
+                ]);
+            }
+
+            return redirect()
+                ->route('pacotes.create', $pacote->id)
+                ->with('success', $mensagem);
 
         } catch (\Throwable $th) {
             $mensagem = Trata::erro($th);
 
-            return isWeb()
-                ? redirect()->route('pacotes.index')->with('error', $mensagem)
-                : response($mensagem);
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'session' => ['error' => $mensagem, 'success' => null],
+                ], 500);
+            }
+
+            return redirect()
+                ->route('pacotes.index')
+                ->with('error', $mensagem);
         }
     }
 
@@ -543,47 +530,46 @@ class PacoteController extends Controller
      *
      * @param  \App\Models\Pacote  $pacote
      */
-    public function destroy(Pacote $pacote)
+    public function destroy(Request $request, Pacote $pacote)
     {
         try {
-            DB::beginTransaction();
-
-            // 1. Guarda a vigência antes de deletar o registro
             $vigencia = $pacote->vigencia;
 
-            // 2. Remove os vínculos na tabela pivô (alunos_aulas) e deleta cada aula
-            $pacote->aulas()->each(function ($aula) {
-                $aula->alunos()->detach();
-                $aula->delete();
+            DB::transaction(function () use ($pacote) {
+                $pacote->aulas()->each(function ($aula) {
+                    $aula->alunos()->detach();
+                    $aula->deslocamentos()->delete();
+                    $aula->delete();
+                });
+
+                $pacote->delete();
             });
-
-            // 3. Tenta excluir o pacote e notificar
-            $excluido = Trata::exclusao($pacote, 'Pacote');
-
-            if (! $excluido) {
-                DB::rollBack();
-
-                $erro = "Não foi possível excluir o pacote {$vigencia}.";
-
-                return isWeb()
-                    ? redirect()->route('pacotes.index')->with('error', $erro)
-                    : response($erro, 422);
-            }
-
-            DB::commit();
 
             $mensagem = "Pacote {$vigencia} deletado.";
 
-            return isWeb()
-                ? redirect()->route('pacotes.index')->with('success', $mensagem)
-                : response($mensagem);
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'session' => ['success' => $mensagem, 'error' => null],
+                    'id' => $pacote->id,
+                ]);
+            }
+
+            return redirect()
+                ->route('pacotes.index')
+                ->with('success', $mensagem);
+
         } catch (\Throwable $th) {
-            DB::rollBack();
             $mensagem = Trata::erro($th);
 
-            return isWeb()
-                ? redirect()->route('pacotes.index')->with('error', $mensagem)
-                : response($mensagem, 500);
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'session' => ['error' => $mensagem, 'success' => null],
+                ], 500);
+            }
+
+            return redirect()
+                ->route('pacotes.index')
+                ->with('error', $mensagem);
         }
     }
 

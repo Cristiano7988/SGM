@@ -32,7 +32,7 @@ export default function FlipCardPacote({ pacote }: { pacote: Pacote }) {
             </p>
             <div className="flex gap-2">
               <Link className="rounded-lg bg-blue-600 px-4 py-2 text-white font-medium transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500" href={route('pacotes.show', { id: pacote.id })} children="Ver" />
-              <Link className="rounded-lg bg-blue-600 px-4 py-2 text-white font-medium transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500" href={route('pacotes.edit', { id: pacote.id })} children="Editar" />
+              <Link className="rounded-lg bg-blue-600 px-4 py-2 text-white font-medium transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500" href={route('pacotes.create', { id: pacote.id })} children="Editar" />
             </div>
             <ChevronRight
               onClick={() => setFlipped(true)}

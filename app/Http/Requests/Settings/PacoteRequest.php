@@ -18,7 +18,9 @@ class PacoteRequest extends FormRequest
                 ->map(function ($aula) {
                     $alunoIds = collect($aula['alunos'] ?? [])
                         ->pluck('id')
-                        ->filter(fn ($id) => !empty($id) && is_numeric($id) && $id > 0)
+                        ->filter(function ($id) {
+                            return !empty($id) && is_numeric($id) && $id > 0;
+                        })
                         ->unique()
                         ->values()
                         ->toArray();
@@ -52,7 +54,7 @@ class PacoteRequest extends FormRequest
             'aulas.*.dia' => [
                 'required',
                 'date_format:Y-m-d',
-                Rule::when(! $user?->is_admin, ['after_or_equal:today']),
+                Rule::when(! $user || ! $user->is_admin, ['after_or_equal:today']),
             ],
             'aulas.*.horario' => ['required', 'date_format:H:i'],
             'aulas.*.turma_id' => ['required', 'numeric', 'exists:turmas,id'],
@@ -65,6 +67,15 @@ class PacoteRequest extends FormRequest
             // Valida os IDs extraídos de cada aula
             'aulas.*.aluno_ids' => ['nullable', 'array'],
             'aulas.*.aluno_ids.*' => ['integer', 'exists:alunos,id'],
+
+            'aulas.*.deslocamentos' => ['sometimes', 'array'],
+            'aulas.*.deslocamentos.*.id' => ['nullable', 'integer'],
+            'aulas.*.deslocamentos.*.custo' => ['nullable', 'numeric'],
+            'aulas.*.deslocamentos.*.meio' => ['required', 'string'],
+            'aulas.*.deslocamentos.*.partida' => ['nullable', 'date_format:H:i'],
+            'aulas.*.deslocamentos.*.chegada' => ['nullable', 'date_format:H:i'],
+            'aulas.*.deslocamentos.*.origem_id' => ['required', 'exists:enderecos,id'],
+            'aulas.*.deslocamentos.*.destino_id' => ['required', 'exists:enderecos,id'],
         ];
     }
 }

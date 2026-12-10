@@ -34,14 +34,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/funil/aulas', [DashboardController::class, 'models_em_funil'])->name('dashboard.funil.models');
         Route::get('/barra/turmas', [DashboardController::class, 'turmas_em_barra'])->name('dashboard.barras.turmas');
         Route::get('/torta/alunos', [DashboardController::class, 'alunos_em_torta'])->name('dashboard.torta.alunos');
-        Route::get('/{pacote}/aulas-mes',[PacoteController::class, 'aulasDoMes'] )->name('pacotes.aulas-mes');
     });
 
     Route::middleware(calculaIdadeDoAluno::class)
         ->resource('nucleos', NucleoController::class)->only(['index', 'show']);
         
     Route::resource('turmas', TurmaController::class)->only(['index', 'show']);
-    Route::resource('pacotes', PacoteController::class);
+    Route::get('pacotes/aulas-mes', [PacoteController::class, 'aulasDoMes'])->name('pacotes.aulas-mes');
+    Route::resource('pacotes', PacoteController::class)->except(['edit']);
     Route::resource('matriculas', MatriculaController::class)->only(['index', 'create', 'store', 'show']);
     Route::resource('alunos', AlunoController::class);
     Route::resource('enderecos', EnderecoController::class);

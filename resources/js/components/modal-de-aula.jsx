@@ -6,27 +6,9 @@ import { SelectModelContent } from './form-elements/select-model-content';
 import { InputDateContent } from './form-elements/input-date-content';
 import { InputTimeContent } from './form-elements/input-time-content';
 import { usePage } from '@inertiajs/react';
-import { LoaderCircle, PlusCircle, Unlink, Loader2 } from 'lucide-react';
-import { router } from '@inertiajs/react';
+import { LoaderCircle, PlusCircle, Unlink } from 'lucide-react';
 import { Button } from './ui/button';
-
-const style = {
-    position: 'absolute',
-    top: '50%',
-    left: '50%',
-    transform: 'translate(-50%, -50%)',
-    width: {
-        xs: '95%',
-        sm: 500,
-    },
-    maxWidth: '95vw',
-    height: '80vh',
-    overflowY: 'auto',
-    outline: 'none',
-    borderRadius: '12px',
-    boxShadow: 24,
-    p: 3,
-};
+import { InputNumberContent } from './form-elements/input-number-content';
 
 const formatarValor = (valor) =>
     Number(valor).toLocaleString('pt-BR', {
@@ -44,23 +26,99 @@ const calculoDeslocamentoVazio = {
     taxa_de_deslocamento: null,
     taxa_de_deslocamento_formatada: null,
     valor: null,
-    valor_formatado: null
+    valor_formatado: null,
+    valor_bruto_formatado: null
 };
 
-export function ModalDeAula({ aula, setAula, errors, related, open, setOpen, aulaBloqueada }) {
+export function ModalDeAula({ aula, setAula, related, open, setOpen, aulaBloqueada, onEditarPacote }) {
     const { auth, url } = usePage();
     const cacheRotas = useRef(new Map());
 
     const [loading, setLoading] = useState(false);
-    const [editandoPacote, setEditandoPacote] = useState(false);
+    const [mostrarDeslocamentos, setMostrarDeslocamentos] = useState(false);
+    const [versaoCalculo, setVersaoCalculo] = useState(0);
 
-    const handleEditarPacote = () => {
-        if (!aula?.pacote_id || editandoPacote) return;
+    const recalcularDeslocamento = () => {
+        if (!aula || loading) return;
 
-        router.visit(route('pacotes.edit', aula.pacote_id), {
-            onStart: () => setEditandoPacote(true),
-            onFinish: () => setEditandoPacote(false),
+        // Remove apenas a rota atual do cache.
+        cacheRotas.current.delete(chaveRota);
+
+        // Limpa os dados de deslocamento armazenados na aula.
+        setAula(prev => ({
+            ...prev,
+            ...calculoDeslocamentoVazio,
+        }));
+
+        // Força a execução novamente do efeito de cálculo.
+        setVersaoCalculo(prev => prev + 1);
+    };
+
+    const deslocamentos = aula?.deslocamentos ?? [];
+
+    const style = {
+        position: 'absolute',
+        top: '50%',
+        left: '50%',
+        transform: 'translate(-50%, -50%)',
+        width: {
+            xs: '95%',
+            sm: mostrarDeslocamentos ? 850 : 500,
+        },
+        maxWidth: '95vw',
+        height: '80vh',
+        overflowY: 'auto',
+        outline: 'none',
+        borderRadius: '12px',
+        boxShadow: 24,
+    };
+
+    const adicionarDeslocamento = () => {
+        setAula(prev => ({
+            ...prev,
+            deslocamentos: [
+                ...(prev?.deslocamentos ?? []),
+                {
+                    id: null,
+                    custo: '',
+                    tempo: '',
+                    meio: 'carro',
+                    partida: '',
+                    chegada: '',
+                    origem_id: '',
+                    destino_id: '',
+                    user_id: '',
+                },
+            ],
+        }));
+
+        setMostrarDeslocamentos(true);
+    };
+
+    const atualizarDeslocamento = (index, campo, valor) => {
+        setAula(prev => {
+            if (!prev) return prev;
+
+            return {
+                ...prev,
+                deslocamentos: (prev.deslocamentos ?? []).map((deslocamento, i) =>
+                    i === index
+                        ? { ...deslocamento, [campo]: valor }
+                        : deslocamento
+                ),
+            };
         });
+    };
+
+    const removerDeslocamento = (index) => {
+        const novosDeslocamentos = (aula?.deslocamentos ?? []).filter((_, i) => i !== index);
+
+        setAula(prev => ({
+            ...prev,
+            deslocamentos: novosDeslocamentos,
+        }));
+
+        if (novosDeslocamentos.length === 0) setMostrarDeslocamentos(false);
     };
 
     const idAula = aula?.id_temporario ?? aula?.id ?? null;
@@ -297,7 +355,7 @@ export function ModalDeAula({ aula, setAula, errors, related, open, setOpen, aul
                     Number(prev.turma?.valor ?? 0) *
                     (prev.alunos?.length ?? 0);
 
-                const valor = valorDaTurma + taxa_de_deslocamento;
+                const valor = valorDaTurma;
 
                 return {
                     ...prev,
@@ -312,7 +370,8 @@ export function ModalDeAula({ aula, setAula, errors, related, open, setOpen, aul
                     taxa_de_deslocamento_formatada,
 
                     valor,
-                    valor_formatado: formatarValor(valor)
+                    valor_formatado: formatarValor(valor),
+                    valor_bruto_formatado: formatarValor(valor + taxa_de_deslocamento),
                 };
             });
         };
@@ -451,7 +510,7 @@ export function ModalDeAula({ aula, setAula, errors, related, open, setOpen, aul
 
         return () => controller.abort();
 
-    }, [ open, idAula, chaveRota ]);
+    }, [ open, idAula, chaveRota, versaoCalculo ]);
 
     useEffect(() => {
         if (!open || !aula) return;
@@ -463,9 +522,10 @@ export function ModalDeAula({ aula, setAula, errors, related, open, setOpen, aul
         const taxaDeDeslocamento =
             Number(aula?.taxa_de_deslocamento ?? 0);
 
-        const valor = valorDaTurma + taxaDeDeslocamento;
+        const valor = valorDaTurma;
 
         const valor_formatado = formatarValor(valor);
+        const valor_bruto_formatado = formatarValor(valor + taxaDeDeslocamento);
 
         setAula(prev => {
             if (!prev) return prev;
@@ -479,7 +539,8 @@ export function ModalDeAula({ aula, setAula, errors, related, open, setOpen, aul
             // Evita atualizações desnecessárias.
             if (
                 Number(prev.valor) === valor &&
-                prev.valor_formatado === valor_formatado
+                prev.valor_formatado === valor_formatado &&
+                prev.valor_bruto_formatado === valor_bruto_formatado
             ) {
                 return prev;
             }
@@ -487,7 +548,8 @@ export function ModalDeAula({ aula, setAula, errors, related, open, setOpen, aul
             return {
                 ...prev,
                 valor,
-                valor_formatado
+                valor_formatado,
+                valor_bruto_formatado,
             };
         });
 
@@ -496,6 +558,14 @@ export function ModalDeAula({ aula, setAula, errors, related, open, setOpen, aul
     const alunosExibidos = aula?.alunos?.length
         ? aula.alunos
         : [{ id: null, nome: '' }];
+
+    useEffect(() => {
+        if (!open || !aula) return;
+
+        setMostrarDeslocamentos(
+            (aula.deslocamentos?.length ?? 0) > 0
+        );
+    }, [open, aula?.id_temporario, aula?.id]);
 
     return (
         <Modal
@@ -512,168 +582,290 @@ export function ModalDeAula({ aula, setAula, errors, related, open, setOpen, aul
                 },
             }}
         >
+
             <Box
                 sx={style}
-                className="flex flex-col gap-3 !bg-white !text-gray-900 !border !border-gray-200 dark:!bg-gray-900 dark:!text-gray-100 dark:!border-gray-700"
+                className="flex h-full gap-3"
             >
-                {alunosExibidos.map((aluno, index) => (
-                    <div
-                        key={`${aula?.id_temporario ?? aula?.id}-${index}`}
-                        className="flex items-center cursor-pointer gap-2"
-                    >
+                {/* DADOS DA AULA */}
+                <div className="flex min-w-0 flex-1 flex-col gap-2 overflow-y-auto p-4 !bg-white !text-gray-900 !border !border-gray-200 dark:!bg-gray-900 dark:!text-gray-100 dark:!border-gray-700">
+
+                    {alunosExibidos.map((aluno, index) => (
+                        <div
+                            key={`${aula?.id_temporario ?? aula?.id}-${index}`}
+                            className="flex items-center gap-2"
+                        >
+                            <SelectModelContent
+                                column="alunos"
+                                titulo="Aluno"
+                                id={aluno?.id ?? ''}
+                                array={related.alunos}
+                                setData={(table, aluno_id) =>
+                                    handleAluno(aluno_id, index)
+                                }
+                                disabled={aulaBloqueada}
+                            />
+                            {!aulaBloqueada && <>
+                                {index === 0 ? (
+                                    <PlusCircle
+                                    className="cursor-pointer text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white"
+                                    onClick={() => !aulaBloqueada && adicionarAluno()}
+                                    />
+                                ) : (
+                                    <Unlink
+                                    className="cursor-pointer text-red-500 hover:text-red-700"
+                                    onClick={() => removerAluno(index)}
+                                    />
+                                )}
+                            </>}
+                        </div>
+                    ))}
+
+                    <hr className="my-4 border-gray-200 dark:border-gray-700" />
+
+                    <div className="flex flex-col gap-2">
                         <SelectModelContent
-                            column="alunos"
-                            titulo="Aluno"
-                            id={aluno?.id ?? ''}
-                            array={related.alunos}
-                            setData={(table, aluno_id) =>
-                                handleAluno(aluno_id, index)
-                            }
-                            error={errors[`aulas.${0}.aluno_id`]}
+                            key={`turma-${aula?.id_temporario ?? aula?.id}-${aula?.turma_id ?? aula?.turma?.id}`}
+                            column="turma_id"
+                            titulo="Turma"
+                            id={aula?.turma_id ?? aula?.turma?.id}
+                            array={related.turmas}
+                            setData={handleTurma}
                             disabled={aulaBloqueada}
                         />
-                        {index === 0 ? (
-                            <PlusCircle
-                                className={`${
-                                    aulaBloqueada
-                                        ? 'text-gray-400 opacity-40 cursor-not-allowed'
-                                        : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white cursor-pointer'
-                                }`}
-                                onClick={() => {
-                                    if (!aulaBloqueada) {
-                                        adicionarAluno();
-                                    }
-                                }}
+
+                        <div className="flex justify-between gap-2">
+                            <InputDateContent
+                                column="dia"
+                                value={aula?.dia}
+                                {...(!auth?.user?.is_admin && {
+                                    min: new Date().getDay()
+                                })}
+                                setData={updateDia}
+                                clearErrors={() => {}}
+                                disabled={aulaBloqueada}
                             />
-                        ) : (
-                            <Unlink
-                                className="text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 cursor-pointer"
-                                onClick={() => removerAluno(index)}
+
+                            <InputTimeContent
+                                column="horario"
+                                value={aula?.horario}
+                                setData={updateHorario}
+                                disabled={aulaBloqueada}
                             />
+                        </div>
+                    </div>
+
+                    <hr className="my-4 border-gray-200 dark:border-gray-700" />
+
+                    <div className="flex gap-2 items-end">
+
+                        <SelectModelContent
+                            key={`endereco-${aula?.id_temporario ?? aula?.id}-${aula?.endereco_id ?? aula?.endereco?.id}`}
+                            column="endereco_id"
+                            titulo="Endereço"
+                            id={aula?.endereco_id ?? aula?.endereco?.id}
+                            array={related.enderecos}
+                            setData={handleEndereco}
+                            disabled={aulaBloqueada}
+                        />
+
+                        {!aulaBloqueada && (
+                            <Button
+                                type="button"
+                                onClick={recalcularDeslocamento}
+                                disabled={loading}
+                                className="cursor-pointer border bg-blue-600 text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                Recalcular
+                            </Button>
                         )}
                     </div>
-                ))}
 
-                <hr className="my-4 border-gray-200 dark:border-gray-700" />
+                    {loading ? (
+                        <div className="flex items-center gap-2 p-3">
+                            <LoaderCircle className="h-5 w-5 animate-spin text-blue-600" />
+                            <span>Calculando deslocamento...</span>
+                        </div>
+                    ) : (
+                        <div className="flex flex-wrap items-end gap-2">
+                            {!!aula?.distancia && (
+                                <div className="grid gap-1">
+                                    <h3 className="text-sm">
+                                        <b>Taxa de deslocamento</b>
+                                    </h3>
+                                    <div className="rounded-md border border-gray-200 bg-gray-100 p-4 dark:border-gray-700 dark:bg-gray-800">
+                                        <p>
+                                            <b>Distância:</b> {aula.distancia_formatada}
+                                        </p>
+                                        <p>
+                                            <b>Tempo:</b> {aula.tempo_de_deslocamento_formatado}
+                                        </p>
+                                        <p>
+                                            <b>Valor:</b> {aula.taxa_de_deslocamento_formatada}
+                                        </p>
+                                    </div>
+                                </div>
+                            )}
 
-                <div className="flex flex-col gap-2">
-                    <SelectModelContent
-                        key={`turma-${aula?.id_temporario ?? aula?.id}-${aula?.turma_id ?? aula?.turma?.id}`}
-                        column="turma_id"
-                        titulo="Turma"
-                        id={aula?.turma_id ?? aula?.turma?.id}
-                        array={related.turmas}
-                        setData={handleTurma}
-                        error={errors[`aulas.${0}.turma_id`]}
-                        disabled={aulaBloqueada}
-                    />
+                            {aula?.valor_bruto_formatado && (
+                                <div className="grid gap-1">
+                                    <h3 className="text-sm">
+                                        <b>Valor total da aula:</b>
+                                    </h3>
+                                    <div className="rounded-md border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-800">
+                                        <p>
+                                            <b>Valor:</b> {aula.valor_bruto_formatado}
+                                        </p>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    )}
 
-                    <div className="flex justify-between">
-                        <InputDateContent
-                            column="dia"
-                            value={aula?.dia}
-                            {...(!auth?.user?.is_admin && {
-                                min: new Date().getDay()
-                            })}
-                            setData={updateDia}
-                            clearErrors={() => {}}
-                            disabled={aulaBloqueada}
-                        />
+                    <div className="mt-auto flex flex-wrap justify-between gap-2 pt-4">
 
-                        <InputTimeContent
-                            column="horario"
-                            value={aula?.horario}
-                            setData={updateHorario}
-                            disabled={aulaBloqueada}
-                        />
+                        <div className="w-full justify-between flex items-end gap-2">
+                            <div className="flex flex-col items-start gap-2">
+                                {aulaBloqueada && <Button
+                                    type="button"
+                                    onClick={onEditarPacote}
+                                    className="cursor-pointer border bg-blue-600 p-4 text-white hover:bg-blue-500"
+                                >
+                                    Editar pacote
+                                </Button>}
+                                {!aulaBloqueada && <Button
+                                    type="button"
+                                    className="cursor-pointer border bg-blue-600 p-4 text-white hover:bg-blue-500"
+                                    disabled={aulaBloqueada}
+                                    onClick={adicionarDeslocamento}
+                                >
+                                    <PlusCircle />
+                                    Adicionar deslocamento
+                                </Button>}
+                            </div>
+
+                            {!aulaBloqueada && <Button
+                                type="button"
+                                className="disabled:cursor-not-allowed disabled:opacity-50"
+                                variant="destructive"
+                                disabled={aulaBloqueada}
+                                onClick={removeEvento}
+                            >
+                                Cancelar aula
+                            </Button>}
+                        </div>
                     </div>
                 </div>
 
-                <hr className="my-4 border-gray-200 dark:border-gray-700" />
+                {/* PAINEL DE DESLOCAMENTOS */}
+                {mostrarDeslocamentos && (
+                    <div className="flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto rounded-md border border-gray-200 bg-white p-4 text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100">
 
-                <SelectModelContent
-                    key={`endereco-${aula?.id_temporario ?? aula?.id}-${aula?.endereco_id ?? aula?.endereco?.id}`}
-                    column="endereco_id"
-                    titulo="Endereço"
-                    id={aula?.endereco_id ?? aula?.endereco?.id}
-                    array={related.enderecos}
-                    setData={handleEndereco}
-                    disabled={aulaBloqueada}
-                />
+                        <div className="flex items-center justify-between gap-2">
+                            <h2 className="text-lg font-semibold">
+                                Deslocamentos
+                            </h2>
+                        </div>
 
-                {loading ? (
-                    <div className="flex items-center gap-2 p-3">
-                        <LoaderCircle className="h-5 w-5 animate-spin text-blue-600" />
-                        <span className="text-gray-700 dark:text-gray-200">
-                            Calculando deslocamento...
-                        </span>
-                    </div>
-                ) : (
-                    <div className="flex flex-wrap items-end gap-2">
+                        {deslocamentos.map((deslocamento, index) => (
+                            <div
+                                key={index}
+                                className="grid gap-3 rounded-md border border-gray-200 p-3 dark:border-gray-700"
+                            >
+                                <div className="flex items-center justify-between">
+                                    <h3 className="font-medium">
+                                        Deslocamento {index + 1}
+                                    </h3>
 
-                        {!!aula?.distancia && (
-                            <div className='grid gap-1'>
-                                <h3 className='text-sm'><b>Taxa de deslocamento</b></h3>
-                                <div className="border border-gray-200 dark:border-gray-700 rounded-md p-4 gap-2 flex flex-col justify-center bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-gray-100">
+                                    <button
+                                        type="button"
+                                        disabled={aulaBloqueada}
+                                        onClick={() => removerDeslocamento(index)}
+                                        className="text-red-500 hover:text-red-700 disabled:opacity-40"
+                                    >
+                                        <Unlink className="cursor-pointer" size={18} />
+                                    </button>
+                                </div>
 
-                                    <p>
-                                        <b>Distância:</b>{' '}
-                                        {aula.distancia_formatada}
-                                    </p>
+                                <SelectModelContent
+                                    column="user_id"
+                                    titulo="Professor"
+                                    id={deslocamento.user_id}
+                                    array={related.professores}
+                                    setData={(_, valor) =>
+                                        atualizarDeslocamento(index, 'user_id', valor)
+                                    }
+                                    disabled={aulaBloqueada}
+                                />
+                                <div className="flex items-end gap-2">
+                                    <SelectModelContent
+                                        column="meio"
+                                        titulo="Meio de transporte"
+                                        id={deslocamento.meio}
+                                        array={related.meios}
+                                        setData={(_, valor) => atualizarDeslocamento(index, 'meio', valor)}
+                                        disabled={aulaBloqueada}
+                                    />
+                                    <InputNumberContent
+                                        titulo="Custo"
+                                        column={`custo-${index}`}
+                                        value={Number(deslocamento.custo) || 0}
+                                        clearErrors={() => {}}
+                                        setData={(_, valor) => atualizarDeslocamento(index, 'custo', valor)}
+                                    />
+                                </div>
+                                
+                                <div className="flex items-end gap-2">
+                                    <SelectModelContent
+                                        column="origem_id"
+                                        titulo="Origem"
+                                        id={deslocamento.origem_id}
+                                        array={related.enderecos}
+                                        setData={(_, valor) =>
+                                            atualizarDeslocamento(index, 'origem_id', valor)
+                                        }
+                                        disabled={aulaBloqueada}
+                                    />
+                                    <InputTimeContent
+                                        titulo="Partida"
+                                        column={`partida-${index}`}
+                                        type="time"
+                                        value={deslocamento.partida ?? ''}
+                                        setData={(_, valor) => (
+                                            atualizarDeslocamento(index, 'partida', valor),
+                                            atualizarDeslocamento(index, 'partida', valor)
+                                        )}
+                                        disabled={aulaBloqueada}
+                                    />
+                                </div>
 
-                                    <p>
-                                        <b>Tempo de deslocamento:</b>{' '}
-                                        {aula.tempo_de_deslocamento_formatado}
-                                    </p>
-
-                                    <p>
-                                        <b>Valor:</b>{' '}
-                                        {aula.taxa_de_deslocamento_formatada}
-                                    </p>
+                                <div className="flex items-end gap-2">
+                                    <SelectModelContent
+                                        column="destino_id"
+                                        titulo="Destino"
+                                        id={deslocamento.destino_id}
+                                        array={related.enderecos}
+                                        setData={(_, valor) => atualizarDeslocamento(index, 'destino_id', valor)}
+                                        disabled={aulaBloqueada}
+                                    />
+                                    <InputTimeContent
+                                        titulo="Chegada"
+                                        column={`chegada-${index}`}
+                                        type="time"
+                                        value={deslocamento.chegada ?? ''}
+                                        setData={(_, valor) => (
+                                            atualizarDeslocamento(index, 'chegada', valor),
+                                            atualizarDeslocamento(index, 'chegada', valor)
+                                        )}
+                                        disabled={aulaBloqueada}
+                                    />
                                 </div>
                             </div>
-                        )}
-
-                        {aula?.valor_formatado && (
-                            <div className='grid gap-1'>
-                                <h3 className="text-sm"><b>Valor total da aula:</b></h3>
-                                <div className="border border-gray-200 rounded-md bg-gray-50 text-gray-900 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 p-4 gap-2 flex flex-col justify-center ">
-
-                                    <p>
-                                        <b>Valor:</b>{' '}
-                                        {aula.valor_formatado}
-                                    </p>
-                                </div>
-                            </div>
-                        )}
+                        ))}
                     </div>
                 )}
-                {aulaBloqueada && aula?.pacote_id && (
-                    <Button
-                        type="button"
-                        onClick={handleEditarPacote}
-                        disabled={editandoPacote}
-                        className="self-end text-white bg-blue-600 hover:bg-blue-500 p-4 rounded-sm border cursor-pointer"
-                    >
-                        {editandoPacote ? (
-                            <>
-                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                Carregando pacote...
-                            </>
-                        ) : (
-                            'Editar pacote'
-                        )}
-                    </Button>
-                )}
-                <Button
-                    type="button"
-                    variant="destructive"
-                    disabled={aulaBloqueada}
-                    className="self-end cursor-pointer"
-                    onClick={removeEvento}
-                    children="Cancelar aula"
-                />
             </Box>
+
         </Modal>
     );
 }

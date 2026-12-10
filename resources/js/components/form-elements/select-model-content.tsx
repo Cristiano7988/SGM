@@ -6,22 +6,24 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 interface SelectContentProps {
     titulo: string;
     column: string;
-    id: number;
+    id: number | string;
     array: any[];
     error?: string;
     setData: Function;
     disabled?: boolean;
 }
 
-export function SelectModelContent({ titulo, column, id, array, error, setData, disabled = false }: SelectContentProps) {
+export function SelectModelContent({ titulo, column, id, array, error = "", setData, disabled = false }: SelectContentProps) {
+    const campoTexto = column === 'meio';
 
     return (
         <div className="flex flex-col w-full gap-2">
-            {titulo && <Label htmlFor={column} className="block capitalize font-medium text-gray-800 dark:text-gray-100" >{titulo}</Label>}
+            {titulo && <Label htmlFor={column} className="block capitalize font-medium text-gray-800 dark:text-gray-100">{titulo}</Label>}
+
             {!!array?.length
                 ? <Select
                     disabled={disabled}
-                    onValueChange={(value) => setData(column, Number(value))}
+                    onValueChange={(value) => setData(column, campoTexto ? value : Number(value))}
                     value={id != null ? String(id) : ""}
                 >
                     <SelectTrigger id={column} className="h-12 min-w-56 gap-2 cursor-pointer border-gray-300 bg-white text-gray-900 hover:bg-gray-50 focus:ring-2 focus:ring-blue-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50">
@@ -32,6 +34,8 @@ export function SelectModelContent({ titulo, column, id, array, error, setData, 
                             let label;
                             switch (column) {
                                 case 'endereco_id':
+                                case 'origem_id':
+                                case 'destino_id':
                                 case 'enderecos':
                                     label = `${item.logradouro}, ${item.numero}, ${item.complemento} - ${item.bairro}`;
                                     break;
@@ -51,11 +55,24 @@ export function SelectModelContent({ titulo, column, id, array, error, setData, 
                                 case 'situacao_id':
                                     label = item.esta;
                                     break;
+                                case 'meio':
+                                    label = item.nome;
+                                    break;
                                 default:
                                     label = item.nome;
                             }
-                            const inativo = !item.ativo && 'ativo' in item;
-                            const indisponivel = !item.disponivel && 'disponivel' in item;
+
+                            const inativo =
+                                typeof item === 'object' &&
+                                item !== null &&
+                                'ativo' in item &&
+                                !item.ativo;
+
+                            const indisponivel =
+                                typeof item === 'object' &&
+                                item !== null &&
+                                'disponivel' in item &&
+                                !item.disponivel;
 
                             return (
                                 <SelectItem
