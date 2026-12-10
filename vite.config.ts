@@ -31,13 +31,8 @@ export default defineConfig({
             refresh: true,
         }),
         react({
+            jsxRuntime: 'automatic',
             fastRefresh: false,
-            babel: {
-                plugins: [],
-                parserOpts: {
-                    plugins: ['typescript', 'jsx'],
-                },
-            },
         }),
         tailwindcss(),
 
