@@ -48,6 +48,8 @@ export function FormAlunoContent({ initialData, endpoint, related }: FormContent
 
     const updateVinculo = (index: number, value: string) => {
         const updatedUsers = [...data.users];
+        if (!updatedUsers[index]) return;
+
         updatedUsers[index].pivot.vinculo = value;
 
         setData("users", updatedUsers);
@@ -85,7 +87,7 @@ export function FormAlunoContent({ initialData, endpoint, related }: FormContent
                     <SelectModelContent
                         column="users"
                         titulo="Responsável"
-                        id={user?.id}
+                        id={user.id}
                         array={related.users}
                         setData={(column: string, user_id: number) => updateResponsavel(index, user_id)}
                         error={errors[`users.${index}`]}

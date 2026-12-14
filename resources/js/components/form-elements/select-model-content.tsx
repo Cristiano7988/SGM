@@ -24,7 +24,7 @@ export function SelectModelContent({ titulo, column, id, array, error = "", setD
                 ? <Select
                     disabled={disabled}
                     onValueChange={(value) => setData(column, campoTexto ? value : Number(value))}
-                    value={id != null ? String(id) : ""}
+                    value={id ? String(id) : undefined}
                 >
                     <SelectTrigger id={column} className="h-12 min-w-56 gap-2 cursor-pointer border-gray-300 bg-white text-gray-900 hover:bg-gray-50 focus:ring-2 focus:ring-blue-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50">
                         <SelectValue placeholder="Selecionar" />

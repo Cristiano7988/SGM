@@ -37,20 +37,20 @@ export function ModalDeAula({ aula, setAula, related, open, setOpen, aulaBloquea
     const [loading, setLoading] = useState(false);
     const [mostrarDeslocamentos, setMostrarDeslocamentos] = useState(false);
     const [versaoCalculo, setVersaoCalculo] = useState(0);
+    const [solicitarRecalculo, setSolicitarRecalculo] = useState(false);
 
     const recalcularDeslocamento = () => {
         if (!aula || loading) return;
 
-        // Remove apenas a rota atual do cache.
         cacheRotas.current.delete(chaveRota);
 
-        // Limpa os dados de deslocamento armazenados na aula.
+        setSolicitarRecalculo(true);
+
         setAula(prev => ({
             ...prev,
             ...calculoDeslocamentoVazio,
         }));
 
-        // Força a execução novamente do efeito de cálculo.
         setVersaoCalculo(prev => prev + 1);
     };
 
@@ -300,81 +300,13 @@ export function ModalDeAula({ aula, setAula, related, open, setOpen, aulaBloquea
             return;
         }
 
+        // Não recalcula automaticamente ao abrir a aula.
+        if (!solicitarRecalculo) {
+            setLoading(false);
+            return;
+        }
+
         const controller = new AbortController();
-
-        const aplicarResultado = (resultado) => {
-            const distancia = Number(resultado.distancia);
-            const tempo_de_deslocamento = Number(resultado.tempo_de_deslocamento);
-
-            const taxa_de_deslocamento = distancia > 0
-                ? taxa_minima + taxa_km * distancia
-                : 0;
-
-            const taxa_de_deslocamento_formatada =
-                formatarValor(taxa_de_deslocamento);
-
-            const distancia_formatada =
-                formatarDistancia(distancia);
-
-            const tempo_de_deslocamento_formatado =
-                `${tempo_de_deslocamento} min.`;
-
-            setAula(prev => {
-                if (!prev) return prev;
-
-                const idAtual =
-                    prev.id_temporario ?? prev.id ?? null;
-
-                const origemAtual =
-                    prev.turma?.professor?.user?.endereco;
-
-                const destinoAtual = prev.endereco;
-
-                const chaveAtual = JSON.stringify({
-                    origemId: origemAtual?.id ?? null,
-                    destinoId: prev.endereco_id ?? destinoAtual?.id ?? null,
-                    origem: [
-                        Number(origemAtual?.longitude),
-                        Number(origemAtual?.latitude)
-                    ],
-                    destino: [
-                        Number(destinoAtual?.longitude),
-                        Number(destinoAtual?.latitude)
-                    ]
-                });
-
-                // Evita aplicar resultados de outra aula ou outro trajeto.
-                if (
-                    String(idAtual ?? '') !== String(idAula ?? '') ||
-                    chaveAtual !== chaveRota
-                ) {
-                    return prev;
-                }
-
-                const valorDaTurma =
-                    Number(prev.turma?.valor ?? 0) *
-                    (prev.alunos?.length ?? 0);
-
-                const valor = valorDaTurma;
-
-                return {
-                    ...prev,
-
-                    distancia,
-                    distancia_formatada,
-
-                    tempo_de_deslocamento,
-                    tempo_de_deslocamento_formatado,
-
-                    taxa_de_deslocamento,
-                    taxa_de_deslocamento_formatada,
-
-                    valor,
-                    valor_formatado: formatarValor(valor),
-                    valor_bruto_formatado: formatarValor(valor + taxa_de_deslocamento),
-                };
-            });
-        };
 
         const calcularRota = async () => {
             const coordenadas = [lon1, lat1, lon2, lat2];
@@ -389,60 +321,26 @@ export function ModalDeAula({ aula, setAula, related, open, setOpen, aulaBloquea
 
             if (!coordenadasValidas) {
                 setLoading(false);
+                setSolicitarRecalculo(false);
                 return;
             }
 
-            // 1. Verifica se já existe um cálculo para esse trajeto.
-            if (cacheRotas.current.has(chaveRota)) {
-                aplicarResultado(cacheRotas.current.get(chaveRota));
-                setLoading(false);
-                return;
-            }
-
-            // 2. Se a própria aula já possui um cálculo válido,
-            // aproveita os dados e registra no cache.
-            const calculoExistente =
-                aula.distancia !== null &&
-                aula.distancia !== undefined &&
-                aula.tempo_de_deslocamento !== null &&
-                aula.tempo_de_deslocamento !== undefined &&
-                aula.taxa_de_deslocamento !== null &&
-                aula.taxa_de_deslocamento !== undefined;
-
-            if (calculoExistente) {
-                const resultado = {
-                    distancia: Number(aula.distancia),
-                    tempo_de_deslocamento: Number(
-                        aula.tempo_de_deslocamento
-                    )
-                };
-
-                cacheRotas.current.set(chaveRota, resultado);
-
-                aplicarResultado(resultado);
-                setLoading(false);
-                return;
-            }
-
-            // 3. Coordenadas iguais: não precisa consultar a API.
             const coordenadasSemelhantes =
                 Number(lon1) === Number(lon2) &&
                 Number(lat1) === Number(lat2);
 
             if (coordenadasSemelhantes) {
-                const resultado = {
+                aplicarResultado({
                     distancia: 0,
-                    tempo_de_deslocamento: 0
-                };
+                    tempo_de_deslocamento: 0,
+                    taxa_de_deslocamento: 0,
+                });
 
-                cacheRotas.current.set(chaveRota, resultado);
-
-                aplicarResultado(resultado);
                 setLoading(false);
+                setSolicitarRecalculo(false);
                 return;
             }
 
-            // 4. Só chega aqui quando realmente precisa consultar a API.
             setLoading(true);
 
             try {
@@ -472,45 +370,86 @@ export function ModalDeAula({ aula, setAula, related, open, setOpen, aulaBloquea
                 const resultadoApi = await response.json();
 
                 const resultado = {
-                    distancia: Number(resultadoApi.distancia ?? 0),
+                    distancia: Number(resultadoApi.distancia.toFixed(2)),
                     tempo_de_deslocamento: Number(
-                        resultadoApi.tempo_de_deslocamento ?? 0
-                    )
+                        resultadoApi.tempo_de_deslocamento.toFixed(2)
+                    ),
                 };
 
                 if (
                     !Number.isFinite(resultado.distancia) ||
                     !Number.isFinite(resultado.tempo_de_deslocamento)
                 ) {
-                    throw new Error('A API retornou dados de rota inválidos.');
+                    throw new Error('Dados de rota inválidos.');
                 }
 
                 if (controller.signal.aborted) return;
 
-                // Guarda o resultado para futuras utilizações.
                 cacheRotas.current.set(chaveRota, resultado);
 
                 aplicarResultado(resultado);
 
             } catch (error) {
                 if (error.name !== 'AbortError') {
-                    console.error(
-                        'Erro ao calcular deslocamento:',
-                        error
-                    );
+                    console.error('Erro ao calcular deslocamento:', error);
                 }
             } finally {
                 if (!controller.signal.aborted) {
                     setLoading(false);
+                    setSolicitarRecalculo(false);
                 }
             }
+        };
+
+        const aplicarResultado = (resultado) => {
+            const distancia = Number(resultado.distancia);
+            const tempo_de_deslocamento = Number(
+                resultado.tempo_de_deslocamento
+            );
+
+            const taxa_de_deslocamento = distancia > 0
+                ? Number(
+                    (
+                        taxa_minima +
+                        taxa_km * distancia
+                    ).toFixed(2)
+                )
+                : 0;
+
+            setAula(prev => {
+                if (!prev) return prev;
+
+                const valor =
+                    Number(prev.turma?.valor ?? 0) *
+                    (prev.alunos?.length ?? 0);
+
+                return {
+                    ...prev,
+                    distancia,
+                    distancia_formatada: formatarDistancia(distancia),
+
+                    tempo_de_deslocamento,
+                    tempo_de_deslocamento_formatado:
+                        `${tempo_de_deslocamento} min.`,
+
+                    taxa_de_deslocamento,
+                    taxa_de_deslocamento_formatada:
+                        formatarValor(taxa_de_deslocamento),
+
+                    valor,
+                    valor_formatado: formatarValor(valor),
+                    valor_bruto_formatado: formatarValor(
+                        valor + taxa_de_deslocamento
+                    ),
+                };
+            });
         };
 
         calcularRota();
 
         return () => controller.abort();
 
-    }, [ open, idAula, chaveRota, versaoCalculo ]);
+    }, [open, solicitarRecalculo, versaoCalculo]);
 
     useEffect(() => {
         if (!open || !aula) return;
@@ -687,28 +626,52 @@ export function ModalDeAula({ aula, setAula, related, open, setOpen, aulaBloquea
                             <span>Calculando deslocamento...</span>
                         </div>
                     ) : (
-                        <div className="flex flex-wrap items-end gap-2">
+                        <div className="flex items-end gap-2">
                             {!!aula?.distancia && (
-                                <div className="grid gap-1">
+                                <div className="grid gap-1 flex-2">
                                     <h3 className="text-sm">
                                         <b>Taxa de deslocamento</b>
                                     </h3>
-                                    <div className="rounded-md border border-gray-200 bg-gray-100 p-4 dark:border-gray-700 dark:bg-gray-800">
-                                        <p>
-                                            <b>Distância:</b> {aula.distancia_formatada}
-                                        </p>
-                                        <p>
-                                            <b>Tempo:</b> {aula.tempo_de_deslocamento_formatado}
-                                        </p>
-                                        <p>
-                                            <b>Valor:</b> {aula.taxa_de_deslocamento_formatada}
-                                        </p>
+                                    <div className="flex flex-col gap-2 rounded-md border border-gray-200 bg-gray-100 p-4 dark:border-gray-700 dark:bg-gray-800">
+                                        <InputNumberContent
+                                            titulo="Distância (km)"
+                                            column="distancia"
+                                            disabled={aulaBloqueada}
+                                            value={aula.distancia}
+                                            setData={(_, valor) => setAula(prev => ({
+                                                ...prev,
+                                                distancia: valor,
+                                                distancia_formatada: formatarDistancia(valor)
+                                            }))}
+                                        />
+                                        <InputNumberContent
+                                            titulo="Tempo de deslocamento (min)"
+                                            column="tempo_de_deslocamento"
+                                            disabled={aulaBloqueada}
+                                            value={aula.tempo_de_deslocamento}
+                                            setData={(_, valor) => setAula(prev => ({
+                                                ...prev,
+                                                tempo_de_deslocamento: valor,
+                                                tempo_de_deslocamento_formatado: `${valor} min.`
+                                            }))}
+                                        />
+                                        <InputNumberContent
+                                            titulo="Valor (R$)"
+                                            column="taxa_de_deslocamento"
+                                            disabled={aulaBloqueada}
+                                            value={aula.taxa_de_deslocamento}
+                                            setData={(_, valor) => setAula(prev => ({
+                                                ...prev,
+                                                taxa_de_deslocamento: valor,
+                                                taxa_de_deslocamento_formatada: formatarValor(valor)
+                                            }))}
+                                        />
                                     </div>
                                 </div>
                             )}
 
                             {aula?.valor_bruto_formatado && (
-                                <div className="grid gap-1">
+                                <div className="grid gap-1 flex-1">
                                     <h3 className="text-sm">
                                         <b>Valor total da aula:</b>
                                     </h3>

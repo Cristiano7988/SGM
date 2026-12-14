@@ -129,7 +129,9 @@ class DashboardController extends Controller
                     'id' => $aluno->id,
                     'label' => $aluno->nome,
                     'value' => round(
-                        $aluno->aulas->sum('valor'),
+                        $aluno->aulas->sum(function ($aula) {
+                            return $aula->valor / max($aula->alunos->count(), 1);
+                        }),
                         2
                     ),
                     'color' => $aluno->corGrafico(),
@@ -157,7 +159,7 @@ class DashboardController extends Controller
                     'label' => $aluno->nome,
                     'value' => round(
                         $aluno->aulas->sum(function ($aula) {
-                            $quantidadeAlunos = 1;//max($aula->alunos->count(), 1);
+                            $quantidadeAlunos = max($aula->alunos->count(), 1);
 
                             return $aula->taxa_de_deslocamento
                                 / $quantidadeAlunos;
@@ -174,9 +176,9 @@ class DashboardController extends Controller
                     'value' => round(
                         $aluno->aulas->sum(function ($aula) {
                             $quantidadeAlunos = max($aula->alunos->count(), 1);
-                            $taxa = $aula->taxa_de_deslocamento / $quantidadeAlunos;
+                            $taxa = $aula->taxa_de_deslocamento;
 
-                            return $aula->valor + $taxa;
+                            return ($aula->valor + $taxa) / $quantidadeAlunos;
                         }),
                         2
                     ),
@@ -190,10 +192,10 @@ class DashboardController extends Controller
                     'value' => round(
                         $aluno->aulas->sum(function ($aula) {
                             $quantidadeAlunos = max($aula->alunos->count(), 1);
-                            $taxa = $aula->taxa_de_deslocamento / $quantidadeAlunos;
-                            $custo = $aula->deslocamentos->sum('custo') / $quantidadeAlunos;
+                            $taxa = $aula->taxa_de_deslocamento;
+                            $custo = $aula->deslocamentos->sum('custo');
 
-                            return $aula->valor + $taxa - $custo;
+                            return ($aula->valor + $taxa - $custo) / $quantidadeAlunos;
                         }),
                         2
                     ),
