@@ -19,6 +19,7 @@ class DatabaseSeeder extends Seeder
             MedidaSeeder::class,
             SituacaoSeeder::class,
             UserSeeder::class,
+            PapelSeeder::class
         ]);
     }
 }
